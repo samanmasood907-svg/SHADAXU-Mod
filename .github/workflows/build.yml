@@ -1,0 +1,38 @@
+name: Build SHADAXU ASI
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup MSVC
+      uses: ilammy/msvc-dev-cmd@v1
+
+    - name: Create Dummy ScriptHookV.lib
+      run: |
+        echo EXPORTS > ScriptHookV.def
+        echo scriptRegister >> ScriptHookV.def
+        echo scriptUnregister >> ScriptHookV.def
+        echo scriptWait >> ScriptHookV.def
+        echo nativeInit >> ScriptHookV.def
+        echo nativePush64 >> ScriptHookV.def
+        echo nativeCall >> ScriptHookV.def
+        lib /def:ScriptHookV.def /out:ScriptHookV.lib /machine:x64
+
+    - name: Compile SHADAXU.asi
+      run: |
+        cl /LD /O2 /EHsc SHADAXU.cpp ScriptHookV.lib /Fe:SHADAXU.asi
+
+    - name: Upload SHADAXU.asi
+      uses: actions/upload-artifact@v4
+      with:
+        name: SHADAXU-Mod
+        path: SHADAXU.asi
