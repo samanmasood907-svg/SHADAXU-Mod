@@ -70,6 +70,20 @@ T invoke(unsigned long long hash, A1 a1, A2 a2, A3 a3, A4 a4, A5 a5) {
     return *reinterpret_cast<T*>(nativeCall());
 }
 
+template <typename T, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8>
+T invoke(unsigned long long hash, A1 a1, A2 a2, A3 a3, A4 a4, A5 a5, A6 a6, A7 a7, A8 a8) {
+    nativeInit(hash);
+    nativePush64(static_cast<unsigned long long>(a1));
+    nativePush64(static_cast<unsigned long long>(a2));
+    nativePush64(static_cast<unsigned long long>(a3));
+    nativePush64(static_cast<unsigned long long>(a4));
+    nativePush64(static_cast<unsigned long long>(a5));
+    nativePush64(static_cast<unsigned long long>(a6));
+    nativePush64(static_cast<unsigned long long>(a7));
+    nativePush64(static_cast<unsigned long long>(a8));
+    return *reinterpret_cast<T*>(nativeCall());
+}
+
 struct Vector3 {
     float x;
     DWORD _padX;
@@ -136,6 +150,19 @@ const char* SAVE_FILE = "shadaxu_role.txt";
 unsigned long long FloatToU64(float f) {
     unsigned int u = *reinterpret_cast<unsigned int*>(&f);
     return static_cast<unsigned long long>(u);
+}
+
+void DrawRect2D(float x, float y, float width, float height, int r, int g, int b, int a) {
+    nativeInit(DRAW_RECT);
+    nativePush64(FloatToU64(x));
+    nativePush64(FloatToU64(y));
+    nativePush64(FloatToU64(width));
+    nativePush64(FloatToU64(height));
+    nativePush64(r);
+    nativePush64(g);
+    nativePush64(b);
+    nativePush64(a);
+    nativeCall();
 }
 
 void LoadHospitalInterior() {
@@ -236,12 +263,18 @@ int LoadRoleFromFile() {
 
 void DrawTextLabel(const char* text, float x, float y, float scale, int r, int g, int b, bool center) {
     invoke<int>(SET_TEXT_FONT, 4);
-    invoke<int>(SET_TEXT_SCALE, scale, scale);
+    nativeInit(SET_TEXT_SCALE);
+    nativePush64(FloatToU64(scale));
+    nativePush64(FloatToU64(scale));
+    nativeCall();
     invoke<int>(SET_TEXT_COLOUR, r, g, b, 255);
     invoke<int>(SET_TEXT_CENTRE, center ? 1 : 0);
     invoke<int>(BEGIN_TEXT_COMMAND_DISPLAY_TEXT, "STRING");
     invoke<int>(ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME, text);
-    invoke<int>(END_TEXT_COMMAND_DISPLAY_TEXT, x, y);
+    nativeInit(END_TEXT_COMMAND_DISPLAY_TEXT);
+    nativePush64(FloatToU64(x));
+    nativePush64(FloatToU64(y));
+    nativeCall();
 }
 
 void ApplyRole(int index) {
@@ -288,21 +321,21 @@ void DrawShadaxuMenu() {
     float y = 0.25f;
     float width = 0.22f;
 
-    invoke<int>(DRAW_RECT, x, y, width, 0.065f, 15, 15, 20, 240);
-    invoke<int>(DRAW_RECT, x, y + 0.032f, width, 0.004f, 0, 180, 255, 255);
+    DrawRect2D(x, y, width, 0.065f, 15, 15, 20, 240);
+    DrawRect2D(x, y + 0.032f, width, 0.004f, 0, 180, 255, 255);
     DrawTextLabel("SHADAXU", x, y - 0.018f, 0.65f, 255, 255, 255, true);
 
     float subY = y + 0.048f;
-    invoke<int>(DRAW_RECT, x, subY, width, 0.030f, 25, 25, 35, 230);
+    DrawRect2D(x, subY, width, 0.030f, 25, 25, 35, 230);
     DrawTextLabel("SELECT YOUR ROLE (ONCE)", x, subY - 0.011f, 0.35f, 0, 180, 255, true);
 
     for (int i = 0; i < (int)roles.size(); i++) {
         float itemY = subY + 0.034f + (i * 0.038f);
         if (i == selectedIndex) {
-            invoke<int>(DRAW_RECT, x, itemY, width, 0.036f, 0, 150, 255, 220);
+            DrawRect2D(x, itemY, width, 0.036f, 0, 150, 255, 220);
             DrawTextLabel(roles[i].c_str(), x, itemY - 0.013f, 0.45f, 255, 255, 255, true);
         } else {
-            invoke<int>(DRAW_RECT, x, itemY, width, 0.036f, 10, 10, 15, 200);
+            DrawRect2D(x, itemY, width, 0.036f, 10, 10, 15, 200);
             DrawTextLabel(roles[i].c_str(), x, itemY - 0.013f, 0.42f, 200, 200, 200, true);
         }
     }
@@ -367,7 +400,7 @@ void ScriptMain() {
         float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
 
         if (dist < 2.0f && !isDead) {
-            invoke<int>(DRAW_RECT, 0.5f, 0.85f, 0.36f, 0.045f, 15, 15, 20, 220);
+            DrawRect2D(0.5f, 0.85f, 0.36f, 0.045f, 15, 15, 20, 220);
             DrawTextLabel("PRESS [E / SPRINT] TO BUY HEALTH ($500)", 0.5f, 0.838f, 0.42f, 255, 60, 60, true);
 
             if (invoke<int>(IS_CONTROL_JUST_PRESSED, 0, 51) || invoke<int>(IS_CONTROL_JUST_PRESSED, 0, 21)) {
