@@ -3,6 +3,7 @@
 #include <string>
 #include <fstream>
 #include <cmath>
+#include <cstring>
 
 typedef unsigned long DWORD;
 typedef int Ped;
@@ -20,6 +21,13 @@ extern "C" {
 }
 
 template <typename T>
+unsigned long long toU64(T val) {
+    unsigned long long res = 0;
+    std::memcpy(&res, &val, sizeof(T) < sizeof(unsigned long long) ? sizeof(T) : sizeof(unsigned long long));
+    return res;
+}
+
+template <typename T>
 T invoke(unsigned long long hash) {
     nativeInit(hash);
     return *reinterpret_cast<T*>(nativeCall());
@@ -28,59 +36,45 @@ T invoke(unsigned long long hash) {
 template <typename T, typename A1>
 T invoke(unsigned long long hash, A1 a1) {
     nativeInit(hash);
-    nativePush64(static_cast<unsigned long long>(a1));
+    nativePush64(toU64(a1));
     return *reinterpret_cast<T*>(nativeCall());
 }
 
 template <typename T, typename A1, typename A2>
 T invoke(unsigned long long hash, A1 a1, A2 a2) {
     nativeInit(hash);
-    nativePush64(static_cast<unsigned long long>(a1));
-    nativePush64(static_cast<unsigned long long>(a2));
+    nativePush64(toU64(a1));
+    nativePush64(toU64(a2));
     return *reinterpret_cast<T*>(nativeCall());
 }
 
 template <typename T, typename A1, typename A2, typename A3>
 T invoke(unsigned long long hash, A1 a1, A2 a2, A3 a3) {
     nativeInit(hash);
-    nativePush64(static_cast<unsigned long long>(a1));
-    nativePush64(static_cast<unsigned long long>(a2));
-    nativePush64(static_cast<unsigned long long>(a3));
+    nativePush64(toU64(a1));
+    nativePush64(toU64(a2));
+    nativePush64(toU64(a3));
     return *reinterpret_cast<T*>(nativeCall());
 }
 
 template <typename T, typename A1, typename A2, typename A3, typename A4>
 T invoke(unsigned long long hash, A1 a1, A2 a2, A3 a3, A4 a4) {
     nativeInit(hash);
-    nativePush64(static_cast<unsigned long long>(a1));
-    nativePush64(static_cast<unsigned long long>(a2));
-    nativePush64(static_cast<unsigned long long>(a3));
-    nativePush64(static_cast<unsigned long long>(a4));
+    nativePush64(toU64(a1));
+    nativePush64(toU64(a2));
+    nativePush64(toU64(a3));
+    nativePush64(toU64(a4));
     return *reinterpret_cast<T*>(nativeCall());
 }
 
 template <typename T, typename A1, typename A2, typename A3, typename A4, typename A5>
 T invoke(unsigned long long hash, A1 a1, A2 a2, A3 a3, A4 a4, A5 a5) {
     nativeInit(hash);
-    nativePush64(static_cast<unsigned long long>(a1));
-    nativePush64(static_cast<unsigned long long>(a2));
-    nativePush64(static_cast<unsigned long long>(a3));
-    nativePush64(static_cast<unsigned long long>(a4));
-    nativePush64(static_cast<unsigned long long>(a5));
-    return *reinterpret_cast<T*>(nativeCall());
-}
-
-template <typename T, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8>
-T invoke(unsigned long long hash, A1 a1, A2 a2, A3 a3, A4 a4, A5 a5, A6 a6, A7 a7, A8 a8) {
-    nativeInit(hash);
-    nativePush64(static_cast<unsigned long long>(a1));
-    nativePush64(static_cast<unsigned long long>(a2));
-    nativePush64(static_cast<unsigned long long>(a3));
-    nativePush64(static_cast<unsigned long long>(a4));
-    nativePush64(static_cast<unsigned long long>(a5));
-    nativePush64(static_cast<unsigned long long>(a6));
-    nativePush64(static_cast<unsigned long long>(a7));
-    nativePush64(static_cast<unsigned long long>(a8));
+    nativePush64(toU64(a1));
+    nativePush64(toU64(a2));
+    nativePush64(toU64(a3));
+    nativePush64(toU64(a4));
+    nativePush64(toU64(a5));
     return *reinterpret_cast<T*>(nativeCall());
 }
 
@@ -147,21 +141,16 @@ Blip hospitalBlip = 0;
 const std::vector<std::string> roles = { "POLICE", "GANG", "ARMY", "CIVILIAN" };
 const char* SAVE_FILE = "shadaxu_role.txt";
 
-unsigned long long FloatToU64(float f) {
-    unsigned int u = *reinterpret_cast<unsigned int*>(&f);
-    return static_cast<unsigned long long>(u);
-}
-
 void DrawRect2D(float x, float y, float width, float height, int r, int g, int b, int a) {
     nativeInit(DRAW_RECT);
-    nativePush64(FloatToU64(x));
-    nativePush64(FloatToU64(y));
-    nativePush64(FloatToU64(width));
-    nativePush64(FloatToU64(height));
-    nativePush64(r);
-    nativePush64(g);
-    nativePush64(b);
-    nativePush64(a);
+    nativePush64(toU64(x));
+    nativePush64(toU64(y));
+    nativePush64(toU64(width));
+    nativePush64(toU64(height));
+    nativePush64(toU64(r));
+    nativePush64(toU64(g));
+    nativePush64(toU64(b));
+    nativePush64(toU64(a));
     nativeCall();
 }
 
@@ -175,16 +164,16 @@ void LoadHospitalInterior() {
 
 void CreateMedicBlip() {
     nativeInit(ADD_BLIP_FOR_COORD);
-    nativePush64(FloatToU64(HEAL_ZONE_X));
-    nativePush64(FloatToU64(HEAL_ZONE_Y));
-    nativePush64(FloatToU64(HEAL_ZONE_Z));
+    nativePush64(toU64(HEAL_ZONE_X));
+    nativePush64(toU64(HEAL_ZONE_Y));
+    nativePush64(toU64(HEAL_ZONE_Z));
     hospitalBlip = *reinterpret_cast<Blip*>(nativeCall());
 
     invoke<int>(SET_BLIP_SPRITE, hospitalBlip, 61);
     invoke<int>(SET_BLIP_COLOUR, hospitalBlip, 1);
     nativeInit(SET_BLIP_SCALE);
-    nativePush64(hospitalBlip);
-    nativePush64(FloatToU64(0.9f));
+    nativePush64(toU64(hospitalBlip));
+    nativePush64(toU64(0.9f));
     nativeCall();
     invoke<int>(SET_BLIP_AS_SHORT_RANGE, hospitalBlip, 0);
 
@@ -195,48 +184,48 @@ void CreateMedicBlip() {
 
 void DrawMarker3D(int type, float x, float y, float z, float scaleX, float scaleY, float scaleZ, int r, int g, int b, int a) {
     nativeInit(DRAW_MARKER);
-    nativePush64(type);
-    nativePush64(FloatToU64(x));
-    nativePush64(FloatToU64(y));
-    nativePush64(FloatToU64(z));
-    nativePush64(FloatToU64(0.0f));
-    nativePush64(FloatToU64(0.0f));
-    nativePush64(FloatToU64(0.0f));
-    nativePush64(FloatToU64(0.0f));
-    nativePush64(FloatToU64(0.0f));
-    nativePush64(FloatToU64(0.0f));
-    nativePush64(FloatToU64(scaleX));
-    nativePush64(FloatToU64(scaleY));
-    nativePush64(FloatToU64(scaleZ));
-    nativePush64(r);
-    nativePush64(g);
-    nativePush64(b);
-    nativePush64(a);
-    nativePush64(0);
-    nativePush64(0);
-    nativePush64(2);
-    nativePush64(0);
-    nativePush64(0);
-    nativePush64(0);
-    nativePush64(0);
+    nativePush64(toU64(type));
+    nativePush64(toU64(x));
+    nativePush64(toU64(y));
+    nativePush64(toU64(z));
+    nativePush64(toU64(0.0f));
+    nativePush64(toU64(0.0f));
+    nativePush64(toU64(0.0f));
+    nativePush64(toU64(0.0f));
+    nativePush64(toU64(0.0f));
+    nativePush64(toU64(0.0f));
+    nativePush64(toU64(scaleX));
+    nativePush64(toU64(scaleY));
+    nativePush64(toU64(scaleZ));
+    nativePush64(toU64(r));
+    nativePush64(toU64(g));
+    nativePush64(toU64(b));
+    nativePush64(toU64(a));
+    nativePush64(toU64(0));
+    nativePush64(toU64(0));
+    nativePush64(toU64(2));
+    nativePush64(toU64(0));
+    nativePush64(toU64(0));
+    nativePush64(toU64(0));
+    nativePush64(toU64(0));
     nativeCall();
 }
 
 void TeleportEntity(Ped ped, float x, float y, float z, float heading) {
     nativeInit(SET_ENTITY_COORDS);
-    nativePush64(ped);
-    nativePush64(FloatToU64(x));
-    nativePush64(FloatToU64(y));
-    nativePush64(FloatToU64(z));
-    nativePush64(1);
-    nativePush64(0);
-    nativePush64(0);
-    nativePush64(1);
+    nativePush64(toU64(ped));
+    nativePush64(toU64(x));
+    nativePush64(toU64(y));
+    nativePush64(toU64(z));
+    nativePush64(toU64(1));
+    nativePush64(toU64(0));
+    nativePush64(toU64(0));
+    nativePush64(toU64(1));
     nativeCall();
 
     nativeInit(SET_ENTITY_HEADING);
-    nativePush64(ped);
-    nativePush64(FloatToU64(heading));
+    nativePush64(toU64(ped));
+    nativePush64(toU64(heading));
     nativeCall();
 }
 
@@ -264,16 +253,16 @@ int LoadRoleFromFile() {
 void DrawTextLabel(const char* text, float x, float y, float scale, int r, int g, int b, bool center) {
     invoke<int>(SET_TEXT_FONT, 4);
     nativeInit(SET_TEXT_SCALE);
-    nativePush64(FloatToU64(scale));
-    nativePush64(FloatToU64(scale));
+    nativePush64(toU64(scale));
+    nativePush64(toU64(scale));
     nativeCall();
     invoke<int>(SET_TEXT_COLOUR, r, g, b, 255);
     invoke<int>(SET_TEXT_CENTRE, center ? 1 : 0);
     invoke<int>(BEGIN_TEXT_COMMAND_DISPLAY_TEXT, "STRING");
     invoke<int>(ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME, text);
     nativeInit(END_TEXT_COMMAND_DISPLAY_TEXT);
-    nativePush64(FloatToU64(x));
-    nativePush64(FloatToU64(y));
+    nativePush64(toU64(x));
+    nativePush64(toU64(y));
     nativeCall();
 }
 
@@ -361,8 +350,8 @@ void ScriptMain() {
         bool isDead = (invoke<int>(IS_ENTITY_DEAD, ped, 0) != 0);
 
         nativeInit(SET_PLAYER_HEALTH_RECHARGE_MULTIPLIER);
-        nativePush64(player);
-        nativePush64(FloatToU64(0.0f));
+        nativePush64(toU64(player));
+        nativePush64(toU64(0.0f));
         nativeCall();
 
         if (isDead) {
