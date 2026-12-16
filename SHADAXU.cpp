@@ -72,22 +72,16 @@ T invoke(unsigned long long hash, A1 a1, A2 a2, A3 a3, A4 a4) {
     return *reinterpret_cast<T*>(nativeCall());
 }
 
-template <typename T, typename A1, typename A2, typename A3, typename A4, typename A5>
-T invoke(unsigned long long hash, A1 a1, A2 a2, A3 a3, A4 a4, A5 a5) {
-    nativeInit(hash);
-    nativePush64(toU64(a1));
-    nativePush64(toU64(a2));
-    nativePush64(toU64(a3));
-    nativePush64(toU64(a4));
-    nativePush64(toU64(a5));
-    return *reinterpret_cast<T*>(nativeCall());
-}
-
 // Native Hashes
 const unsigned long long PLAYER_PED_ID = 0xD80958FC74E988A6;
-const unsigned long long SET_PED_COMPONENT_VARIATION = 0x262B14F48D29DE80;
+const unsigned long long PLAYER_ID = 0x4F8644AF03D0E0D6;
+const unsigned long long GET_HASH_KEY = 0xD24D37CC275948CC;
+const unsigned long long REQUEST_MODEL = 0x963D27A58DF860AC;
+const unsigned long long HAS_MODEL_LOADED = 0x98A4EB5D89A0C952;
+const unsigned long long SET_PLAYER_MODEL = 0x00A1CADD00108836;
+const unsigned long long SET_MODEL_AS_NO_LONGER_NEEDED = 0xE532F5D78798DAAB;
+const unsigned long long SET_PED_DEFAULT_COMPONENT_VARIATION = 0x45EEE61580806D63;
 const unsigned long long SET_PED_PROP_INDEX = 0x93376B65A266EB5F;
-const unsigned long long CLEAR_ALL_PED_PROPS = 0xCD8A7537A9B52F06;
 const unsigned long long REMOVE_ALL_PED_WEAPONS = 0xF25DF915FA38C5F3;
 const unsigned long long GIVE_WEAPON_TO_PED = 0xBF0FD6E56C964FCB;
 const unsigned long long SET_CURRENT_PED_WEAPON = 0xADF692B254977C0C;
@@ -95,7 +89,10 @@ const unsigned long long SET_PED_ARMOUR = 0xCEA04D83135264CC;
 const unsigned long long SET_ENTITY_HEALTH = 0x6B76DC1F3AE6E6A3;
 const unsigned long long SET_ENTITY_COORDS = 0x06843DA7060A026B;
 const unsigned long long SET_ENTITY_HEADING = 0x8E2530AA8ADA980E;
+const unsigned long long GET_ENTITY_MODEL = 0x9F47B058362C84B5;
 const unsigned long long IS_ENTITY_DEAD = 0x5F9532F3B5CC2551;
+const unsigned long long IS_PLAYER_BEING_ARRESTED = 0x388A47C51ABDAC8E;
+const unsigned long long NETWORK_IS_PLAYER_ACTIVE = 0xB8DFD30D6973E135;
 const unsigned long long DRAW_RECT = 0x3A618A217E5154F0;
 const unsigned long long SET_TEXT_FONT = 0x66E0276CC5F6B9DA;
 const unsigned long long SET_TEXT_SCALE = 0x07C837F9A01C34C9;
@@ -121,6 +118,8 @@ bool wasDead = false;
 int selectedIndex = 0;
 int bgTextureId = -1;
 ULONGLONG weaponBanEndTime = 0;
+ULONGLONG lastNavTime = 0;
+ULONGLONG lastModelCheckTime = 0;
 
 const std::vector<std::string> roles = {
     "POLICE - BAREWBAR",
@@ -217,6 +216,43 @@ void DrawTextLabel(const char* text, float x, float y, float scale, int r, int g
     nativeCall();
 }
 
+const char* GetModelNameForRole(int index) {
+    if (index == 0) return "s_m_y_hwaycop_01";   // Police Director
+    if (index == 1) return "s_m_y_cop_01";       // Police Deputy
+    if (index == 2) return "s_m_y_cop_01";       // Police Officer
+    if (index == 3) return "g_m_y_famfor_01";    // Gang Boss
+    if (index == 4) return "g_m_y_ballaorig_01"; // Gang Underboss
+    if (index == 5) return "g_m_y_mexgoon_01";   // Gang Member
+    if (index == 6) return "s_m_y_marine_01";    // Army Soldier
+    return "a_m_y_hipster_01";                   // Civilian
+}
+
+void ForcePlayerRoleModel(int index) {
+    if (index < 0 || index >= (int)roles.size()) return;
+    const char* modelName = GetModelNameForRole(index);
+    Hash modelHash = invoke<Hash>(GET_HASH_KEY, modelName);
+    Ped currentPed = invoke<Ped>(PLAYER_PED_ID);
+    Hash currentModel = invoke<Hash>(GET_ENTITY_MODEL, currentPed);
+
+    if (currentModel == modelHash) return;
+
+    invoke<int>(REQUEST_MODEL, modelHash);
+    int tries = 0;
+    while (invoke<int>(HAS_MODEL_LOADED, modelHash) == 0 && tries < 150) {
+        scriptWait(10);
+        tries++;
+    }
+
+    if (invoke<int>(HAS_MODEL_LOADED, modelHash) != 0) {
+        Player player = invoke<Player>(PLAYER_ID);
+        invoke<int>(SET_PLAYER_MODEL, player, modelHash);
+        scriptWait(100);
+        Ped newPed = invoke<Ped>(PLAYER_PED_ID);
+        invoke<int>(SET_PED_DEFAULT_COMPONENT_VARIATION, newPed);
+        invoke<int>(SET_MODEL_AS_NO_LONGER_NEEDED, modelHash);
+    }
+}
+
 int GetCooldownSecondsForRole(int index) {
     if (index >= 0 && index <= 2) return 5 * 60; // Police: 5 minutes
     if (index >= 3 && index <= 5) return 7 * 60; // Gang: 7 minutes
@@ -270,65 +306,36 @@ void GiveRoleWeapons(int index) {
 
 void ApplyRole(int index, bool withWeapons) {
     if (index < 0 || index >= (int)roles.size()) return;
+
+    ForcePlayerRoleModel(index);
+
     Ped ped = invoke<Ped>(PLAYER_PED_ID);
     invoke<int>(REMOVE_ALL_PED_WEAPONS, ped, 1);
-    invoke<int>(CLEAR_ALL_PED_PROPS, ped);
 
     if (index == 0) { // POLICE - BAREWBAR
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 11, 55, 0, 2);
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 4, 35, 0, 2);
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 6, 25, 0, 2);
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 8, 58, 0, 2);
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 9, 12, 1, 2);
-        invoke<int>(SET_PED_PROP_INDEX, ped, 0, 46, 0, 1);
+        invoke<int>(SET_PED_PROP_INDEX, ped, 0, 0, 0, 1);
         invoke<int>(SET_PED_ARMOUR, ped, 100);
     }
     else if (index == 1) { // POLICE - JEGR
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 11, 55, 0, 2);
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 4, 35, 0, 2);
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 6, 25, 0, 2);
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 8, 58, 0, 2);
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 9, 10, 0, 2);
         invoke<int>(SET_PED_ARMOUR, ped, 100);
     }
     else if (index == 2) { // POLICE - AFSAR
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 11, 55, 0, 2);
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 4, 35, 0, 2);
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 6, 25, 0, 2);
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 8, 58, 0, 2);
         invoke<int>(SET_PED_ARMOUR, ped, 75);
     }
     else if (index == 3) { // GANG - BAREWBAR
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 11, 70, 0, 2);
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 4, 24, 0, 2);
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 6, 10, 0, 2);
-        invoke<int>(SET_PED_PROP_INDEX, ped, 1, 5, 0, 1);
         invoke<int>(SET_PED_ARMOUR, ped, 100);
     }
     else if (index == 4) { // GANG - JEGR
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 11, 14, 1, 2);
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 4, 5, 0, 2);
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 6, 7, 0, 2);
         invoke<int>(SET_PED_ARMOUR, ped, 75);
     }
     else if (index == 5) { // GANG - AFSAR
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 11, 14, 0, 2);
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 4, 5, 0, 2);
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 6, 7, 0, 2);
         invoke<int>(SET_PED_ARMOUR, ped, 50);
     }
     else if (index == 6) { // ARMY
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 11, 220, 0, 2);
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 4, 87, 0, 2);
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 6, 24, 0, 2);
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 9, 16, 2, 2);
-        invoke<int>(SET_PED_PROP_INDEX, ped, 0, 106, 0, 1);
+        invoke<int>(SET_PED_PROP_INDEX, ped, 0, 0, 0, 1);
         invoke<int>(SET_PED_ARMOUR, ped, 100);
     }
     else if (index == 7) { // CIVILIAN
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 11, 0, 0, 2);
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 4, 0, 0, 2);
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 6, 1, 0, 2);
         invoke<int>(SET_PED_ARMOUR, ped, 0);
     }
 
@@ -343,7 +350,6 @@ void DrawShadaxuCenterMenu() {
     float cardW = 0.34f;
     float cardH = 0.60f;
 
-    // Crimson Outer Glow & Pitch Black Card
     DrawRect2D(cx, cy, cardW + 0.008f, cardH + 0.012f, 210, 15, 25, 240);
     DrawRect2D(cx, cy, cardW, cardH, 8, 8, 10, 245);
 
@@ -351,24 +357,19 @@ void DrawShadaxuCenterMenu() {
         pDrawTexture(bgTextureId, 0, 0, 100, cardW, cardH, 0.5f, 0.5f, cx, cy, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.88f);
         DrawRect2D(cx, cy, cardW, cardH, 0, 0, 0, 115);
     } else {
-        // Built-in Royal Crown + Crimson Moon SHADAXU Header
         DrawRect2D(cx, cy - 0.21f, cardW, 0.16f, 35, 5, 10, 220);
-        // Red Crown Spikes
         DrawRect2D(cx, cy - 0.265f, 0.055f, 0.012f, 220, 15, 25, 255);
         DrawRect2D(cx - 0.020f, cy - 0.275f, 0.010f, 0.015f, 220, 15, 25, 255);
         DrawRect2D(cx, cy - 0.278f, 0.010f, 0.020f, 240, 25, 35, 255);
         DrawRect2D(cx + 0.020f, cy - 0.275f, 0.010f, 0.015f, 220, 15, 25, 255);
-        // SHADAXU Title
         DrawTextLabel("SHADAXU", cx, cy - 0.252f, 0.88f, 235, 25, 35, true);
         DrawRect2D(cx, cy - 0.185f, cardW - 0.03f, 0.003f, 220, 20, 30, 255);
     }
 
-    // Header Bar
     float listStartY = cy - 0.115f;
     DrawRect2D(cx, listStartY - 0.032f, cardW - 0.03f, 0.028f, 175, 12, 20, 230);
     DrawTextLabel("HALBZHARDNI ROLE (YAK JAR)", cx, listStartY - 0.043f, 0.34f, 255, 255, 255, true);
 
-    // 8 Role Items
     for (int i = 0; i < (int)roles.size(); i++) {
         float itemY = listStartY + (i * 0.043f);
         if (i == selectedIndex) {
@@ -380,9 +381,30 @@ void DrawShadaxuCenterMenu() {
         }
     }
 
-    // Bottom Controls Guide
     float footY = listStartY + ((int)roles.size() * 0.043f) + 0.008f;
     DrawTextLabel("[DOWN] XWARAWA  |  [A] HALBZHARDN  |  [X] GARANAWA", cx, footY, 0.30f, 255, 90, 90, true);
+}
+
+bool IsUpPressed() {
+    return (invoke<int>(IS_CONTROL_JUST_PRESSED, 0, 172) ||
+            invoke<int>(IS_DISABLED_CONTROL_JUST_PRESSED, 0, 172) ||
+            invoke<int>(IS_CONTROL_JUST_PRESSED, 0, 188) ||
+            invoke<int>(IS_DISABLED_CONTROL_JUST_PRESSED, 0, 188) ||
+            invoke<int>(IS_CONTROL_JUST_PRESSED, 0, 27) ||
+            invoke<int>(IS_DISABLED_CONTROL_JUST_PRESSED, 0, 27) ||
+            invoke<int>(IS_CONTROL_JUST_PRESSED, 0, 300) ||
+            invoke<int>(IS_DISABLED_CONTROL_JUST_PRESSED, 0, 300) ||
+            (GetAsyncKeyState(VK_UP) & 1));
+}
+
+bool IsDownPressed() {
+    return (invoke<int>(IS_CONTROL_JUST_PRESSED, 0, 173) ||
+            invoke<int>(IS_DISABLED_CONTROL_JUST_PRESSED, 0, 173) ||
+            invoke<int>(IS_CONTROL_JUST_PRESSED, 0, 187) ||
+            invoke<int>(IS_DISABLED_CONTROL_JUST_PRESSED, 0, 187) ||
+            invoke<int>(IS_CONTROL_JUST_PRESSED, 0, 301) ||
+            invoke<int>(IS_DISABLED_CONTROL_JUST_PRESSED, 0, 301) ||
+            (GetAsyncKeyState(VK_DOWN) & 1));
 }
 
 void ScriptMain() {
@@ -406,21 +428,33 @@ void ScriptMain() {
         bool isDead = (invoke<int>(IS_ENTITY_DEAD, ped, 0) != 0);
         ULONGLONG now = GetTickCount64();
 
-        // Respawn OUTSIDE Hospital with FULL HEALTH & Start Weapon Ban Timer
+        // Respawn OUTSIDE Hospital & Force Back into Chosen Role
         if (isDead) {
             wasDead = true;
         } else if (wasDead && !isDead) {
             wasDead = false;
-            scriptWait(1500);
+            scriptWait(2000); // Wait for game respawn sequence to finish completely
             ped = invoke<Ped>(PLAYER_PED_ID);
 
             TeleportEntity(ped, OUT_HOSP_X, OUT_HOSP_Y, OUT_HOSP_Z, OUT_HOSP_HEADING);
-            invoke<int>(SET_ENTITY_HEALTH, ped, 200, 0);
 
             if (savedRole != -1) {
                 int waitSec = GetCooldownSecondsForRole(savedRole);
                 weaponBanEndTime = GetTickCount64() + (static_cast<ULONGLONG>(waitSec) * 1000ULL);
                 ApplyRole(savedRole, false);
+                ped = invoke<Ped>(PLAYER_PED_ID);
+            }
+            invoke<int>(SET_ENTITY_HEALTH, ped, 200, 0);
+        }
+
+        // Continuously lock player to their chosen role model (never revert to Michael)
+        if (!isDead && !wasDead && savedRole != -1 && !menuOpen && (now - lastModelCheckTime > 500)) {
+            lastModelCheckTime = now;
+            Hash expectedModel = invoke<Hash>(GET_HASH_KEY, GetModelNameForRole(savedRole));
+            Hash curModel = invoke<Hash>(GET_ENTITY_MODEL, ped);
+            if (curModel != expectedModel) {
+                bool canHaveWeapons = (weaponBanEndTime == 0 || now >= weaponBanEndTime);
+                ApplyRole(savedRole, canHaveWeapons);
             }
         }
 
@@ -457,22 +491,30 @@ void ScriptMain() {
 
         // Centered SHADAXU Role Menu (Opens ONCE)
         if (menuOpen && savedRole == -1) {
-            invoke<int>(DISABLE_CONTROL_ACTION, 0, 21, 1); // Sprint (A)
-            invoke<int>(DISABLE_CONTROL_ACTION, 0, 22, 1); // Jump (X)
+            invoke<int>(DISABLE_CONTROL_ACTION, 0, 21, 1);
+            invoke<int>(DISABLE_CONTROL_ACTION, 0, 22, 1);
+            invoke<int>(DISABLE_CONTROL_ACTION, 0, 172, 1);
+            invoke<int>(DISABLE_CONTROL_ACTION, 0, 173, 1);
 
             DrawShadaxuCenterMenu();
 
-            if (invoke<int>(IS_CONTROL_JUST_PRESSED, 0, 172)) {
-                selectedIndex--;
-                if (selectedIndex < 0) selectedIndex = (int)roles.size() - 1;
+            if (now - lastNavTime > 140) {
+                if (IsUpPressed()) {
+                    selectedIndex--;
+                    if (selectedIndex < 0) selectedIndex = (int)roles.size() - 1;
+                    lastNavTime = now;
+                }
+                else if (IsDownPressed()) {
+                    selectedIndex++;
+                    if (selectedIndex >= (int)roles.size()) selectedIndex = 0;
+                    lastNavTime = now;
+                }
             }
-            if (invoke<int>(IS_CONTROL_JUST_PRESSED, 0, 173)) {
-                selectedIndex++;
-                if (selectedIndex >= (int)roles.size()) selectedIndex = 0;
-            }
+
             if (invoke<int>(IS_DISABLED_CONTROL_JUST_PRESSED, 0, 22)) {
                 selectedIndex = 0;
             }
+
             if (invoke<int>(IS_DISABLED_CONTROL_JUST_PRESSED, 0, 21)) {
                 savedRole = selectedIndex;
                 SaveRoleToFile(savedRole);
