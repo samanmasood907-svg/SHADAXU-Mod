@@ -72,6 +72,17 @@ T invoke(unsigned long long hash, A1 a1, A2 a2, A3 a3, A4 a4) {
     return *reinterpret_cast<T*>(nativeCall());
 }
 
+template <typename T, typename A1, typename A2, typename A3, typename A4, typename A5>
+T invoke(unsigned long long hash, A1 a1, A2 a2, A3 a3, A4 a4, A5 a5) {
+    nativeInit(hash);
+    nativePush64(toU64(a1));
+    nativePush64(toU64(a2));
+    nativePush64(toU64(a3));
+    nativePush64(toU64(a4));
+    nativePush64(toU64(a5));
+    return *reinterpret_cast<T*>(nativeCall());
+}
+
 // Native Hashes
 const unsigned long long PLAYER_PED_ID = 0xD80958FC74E988A6;
 const unsigned long long PLAYER_ID = 0x4F8644AF03D0E0D6;
@@ -91,8 +102,6 @@ const unsigned long long SET_ENTITY_COORDS = 0x06843DA7060A026B;
 const unsigned long long SET_ENTITY_HEADING = 0x8E2530AA8ADA980E;
 const unsigned long long GET_ENTITY_MODEL = 0x9F47B058362C84B5;
 const unsigned long long IS_ENTITY_DEAD = 0x5F9532F3B5CC2551;
-const unsigned long long IS_PLAYER_BEING_ARRESTED = 0x388A47C51ABDAC8E;
-const unsigned long long NETWORK_IS_PLAYER_ACTIVE = 0xB8DFD30D6973E135;
 const unsigned long long DRAW_RECT = 0x3A618A217E5154F0;
 const unsigned long long SET_TEXT_FONT = 0x66E0276CC5F6B9DA;
 const unsigned long long SET_TEXT_SCALE = 0x07C837F9A01C34C9;
@@ -433,7 +442,7 @@ void ScriptMain() {
             wasDead = true;
         } else if (wasDead && !isDead) {
             wasDead = false;
-            scriptWait(2000); // Wait for game respawn sequence to finish completely
+            scriptWait(2000);
             ped = invoke<Ped>(PLAYER_PED_ID);
 
             TeleportEntity(ped, OUT_HOSP_X, OUT_HOSP_Y, OUT_HOSP_Z, OUT_HOSP_HEADING);
