@@ -17,9 +17,13 @@ extern "C" {
     __declspec(dllimport) void nativeInit(unsigned long long hash);
     __declspec(dllimport) void nativePush64(unsigned long long val);
     __declspec(dllimport) unsigned long long* nativeCall();
-    __declspec(dllimport) int createTexture(const char* texFileName);
-    __declspec(dllimport) void drawTexture(int id, int index, int level, int time, float sizeX, float sizeY, float centerX, float centerY, float posX, float posY, float rotation, float screenHeightScaleFactor, float r, float g, float b, float a);
 }
+
+typedef int (*CreateTextureFn)(const char* texFileName);
+typedef void (*DrawTextureFn)(int id, int index, int level, int time, float sizeX, float sizeY, float centerX, float centerY, float posX, float posY, float rotation, float screenHeightScaleFactor, float r, float g, float b, float a);
+
+CreateTextureFn pCreateTexture = nullptr;
+DrawTextureFn pDrawTexture = nullptr;
 
 template <typename T>
 unsigned long long toU64(T val) {
@@ -131,6 +135,14 @@ const std::vector<std::string> roles = {
 
 const char* SAVE_FILE = "shadaxu_role.txt";
 const char* BG_IMAGE_FILE = "shadaxu_bg.png";
+
+void InitTextureFuncs() {
+    HMODULE hSHV = GetModuleHandleA("ScriptHookV.dll");
+    if (hSHV) {
+        pCreateTexture = reinterpret_cast<CreateTextureFn>(GetProcAddress(hSHV, "createTexture"));
+        pDrawTexture = reinterpret_cast<DrawTextureFn>(GetProcAddress(hSHV, "drawTexture"));
+    }
+}
 
 void DrawRect2D(float x, float y, float width, float height, int r, int g, int b, int a) {
     nativeInit(DRAW_RECT);
@@ -329,34 +341,46 @@ void DrawShadaxuCenterMenu() {
     float cx = 0.50f;
     float cy = 0.50f;
     float cardW = 0.34f;
-    float cardH = 0.58f;
+    float cardH = 0.60f;
 
-    DrawRect2D(cx, cy, cardW + 0.008f, cardH + 0.012f, 200, 10, 15, 235);
-    DrawRect2D(cx, cy, cardW, cardH, 10, 10, 12, 245);
+    // Crimson Outer Glow & Pitch Black Card
+    DrawRect2D(cx, cy, cardW + 0.008f, cardH + 0.012f, 210, 15, 25, 240);
+    DrawRect2D(cx, cy, cardW, cardH, 8, 8, 10, 245);
 
-    if (bgTextureId != -1) {
-        drawTexture(bgTextureId, 0, 0, 100, cardW, cardH, 0.5f, 0.5f, cx, cy, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.85f);
-        DrawRect2D(cx, cy, cardW, cardH, 0, 0, 0, 110);
+    if (bgTextureId != -1 && pDrawTexture != nullptr) {
+        pDrawTexture(bgTextureId, 0, 0, 100, cardW, cardH, 0.5f, 0.5f, cx, cy, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.88f);
+        DrawRect2D(cx, cy, cardW, cardH, 0, 0, 0, 115);
     } else {
-        DrawRect2D(cx, cy - 0.19f, cardW, 0.14f, 45, 5, 10, 180);
-        DrawTextLabel("SHADAXU", cx, cy - 0.24f, 0.85f, 220, 20, 30, true);
+        // Built-in Royal Crown + Crimson Moon SHADAXU Header
+        DrawRect2D(cx, cy - 0.21f, cardW, 0.16f, 35, 5, 10, 220);
+        // Red Crown Spikes
+        DrawRect2D(cx, cy - 0.265f, 0.055f, 0.012f, 220, 15, 25, 255);
+        DrawRect2D(cx - 0.020f, cy - 0.275f, 0.010f, 0.015f, 220, 15, 25, 255);
+        DrawRect2D(cx, cy - 0.278f, 0.010f, 0.020f, 240, 25, 35, 255);
+        DrawRect2D(cx + 0.020f, cy - 0.275f, 0.010f, 0.015f, 220, 15, 25, 255);
+        // SHADAXU Title
+        DrawTextLabel("SHADAXU", cx, cy - 0.252f, 0.88f, 235, 25, 35, true);
+        DrawRect2D(cx, cy - 0.185f, cardW - 0.03f, 0.003f, 220, 20, 30, 255);
     }
 
-    float listStartY = cy - 0.11f;
-    DrawRect2D(cx, listStartY - 0.032f, cardW - 0.03f, 0.028f, 160, 10, 15, 220);
+    // Header Bar
+    float listStartY = cy - 0.115f;
+    DrawRect2D(cx, listStartY - 0.032f, cardW - 0.03f, 0.028f, 175, 12, 20, 230);
     DrawTextLabel("HALBZHARDNI ROLE (YAK JAR)", cx, listStartY - 0.043f, 0.34f, 255, 255, 255, true);
 
+    // 8 Role Items
     for (int i = 0; i < (int)roles.size(); i++) {
         float itemY = listStartY + (i * 0.043f);
         if (i == selectedIndex) {
-            DrawRect2D(cx, itemY, cardW - 0.03f, 0.038f, 210, 15, 25, 235);
+            DrawRect2D(cx, itemY, cardW - 0.03f, 0.038f, 215, 18, 28, 240);
             DrawTextLabel(roles[i].c_str(), cx, itemY - 0.014f, 0.44f, 255, 255, 255, true);
         } else {
-            DrawRect2D(cx, itemY, cardW - 0.03f, 0.038f, 15, 15, 18, 195);
-            DrawTextLabel(roles[i].c_str(), cx, itemY - 0.014f, 0.40f, 210, 210, 210, true);
+            DrawRect2D(cx, itemY, cardW - 0.03f, 0.038f, 14, 14, 18, 200);
+            DrawTextLabel(roles[i].c_str(), cx, itemY - 0.014f, 0.40f, 215, 215, 215, true);
         }
     }
 
+    // Bottom Controls Guide
     float footY = listStartY + ((int)roles.size() * 0.043f) + 0.008f;
     DrawTextLabel("[DOWN] XWARAWA  |  [A] HALBZHARDN  |  [X] GARANAWA", cx, footY, 0.30f, 255, 90, 90, true);
 }
@@ -364,8 +388,9 @@ void DrawShadaxuCenterMenu() {
 void ScriptMain() {
     scriptWait(2000);
 
-    if (FileExists(BG_IMAGE_FILE)) {
-        bgTextureId = createTexture(BG_IMAGE_FILE);
+    InitTextureFuncs();
+    if (pCreateTexture != nullptr && FileExists(BG_IMAGE_FILE)) {
+        bgTextureId = pCreateTexture(BG_IMAGE_FILE);
     }
 
     savedRole = LoadRoleFromFile();
@@ -395,7 +420,7 @@ void ScriptMain() {
             if (savedRole != -1) {
                 int waitSec = GetCooldownSecondsForRole(savedRole);
                 weaponBanEndTime = GetTickCount64() + (static_cast<ULONGLONG>(waitSec) * 1000ULL);
-                ApplyRole(savedRole, false); // Apply clothes & armor WITHOUT weapons first
+                ApplyRole(savedRole, false);
             }
         }
 
@@ -406,16 +431,14 @@ void ScriptMain() {
                 int mins = remainingSec / 60;
                 int secs = remainingSec % 60;
 
-                // Force unarmed & block weapon selection / firing
-                invoke<int>(SET_CURRENT_PED_WEAPON, ped, 0xA2719263, 1); // WEAPON_UNARMED
-                invoke<int>(DISABLE_CONTROL_ACTION, 0, 24, 1);  // Attack / Fire
-                invoke<int>(DISABLE_CONTROL_ACTION, 0, 25, 1);  // Aim
-                invoke<int>(DISABLE_CONTROL_ACTION, 0, 37, 1);  // Select Weapon Wheel
-                invoke<int>(DISABLE_CONTROL_ACTION, 0, 140, 1); // Melee Light
-                invoke<int>(DISABLE_CONTROL_ACTION, 0, 141, 1); // Melee Heavy
-                invoke<int>(DISABLE_CONTROL_ACTION, 0, 142, 1); // Melee Alternate
+                invoke<int>(SET_CURRENT_PED_WEAPON, ped, 0xA2719263, 1);
+                invoke<int>(DISABLE_CONTROL_ACTION, 0, 24, 1);
+                invoke<int>(DISABLE_CONTROL_ACTION, 0, 25, 1);
+                invoke<int>(DISABLE_CONTROL_ACTION, 0, 37, 1);
+                invoke<int>(DISABLE_CONTROL_ACTION, 0, 140, 1);
+                invoke<int>(DISABLE_CONTROL_ACTION, 0, 141, 1);
+                invoke<int>(DISABLE_CONTROL_ACTION, 0, 142, 1);
 
-                // Draw Red Warning Box on Right Side of Screen
                 char timerBuf[64];
                 std::snprintf(timerBuf, sizeof(timerBuf), "CHAK QADAGHAYA: %02d:%02d", mins, secs);
 
@@ -425,7 +448,6 @@ void ScriptMain() {
                 DrawRect2D(rx, ry + 0.023f, 0.25f, 0.003f, 230, 20, 20, 255);
                 DrawTextLabel(timerBuf, rx, ry - 0.014f, 0.42f, 255, 35, 35, true);
             } else {
-                // Cooldown finished: restore role weapons automatically
                 weaponBanEndTime = 0;
                 if (savedRole != -1) {
                     GiveRoleWeapons(savedRole);
