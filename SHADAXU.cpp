@@ -2,13 +2,12 @@
 #include <vector>
 #include <string>
 #include <fstream>
-#include <cmath>
 #include <cstring>
+#include <cstdio>
 
 typedef unsigned long DWORD;
 typedef int Ped;
 typedef int Player;
-typedef int Blip;
 typedef unsigned int Hash;
 
 extern "C" {
@@ -18,6 +17,8 @@ extern "C" {
     __declspec(dllimport) void nativeInit(unsigned long long hash);
     __declspec(dllimport) void nativePush64(unsigned long long val);
     __declspec(dllimport) unsigned long long* nativeCall();
+    __declspec(dllimport) int createTexture(const char* texFileName);
+    __declspec(dllimport) void drawTexture(int id, int index, int level, int time, float sizeX, float sizeY, float centerX, float centerY, float posX, float posY, float rotation, float screenHeightScaleFactor, float r, float g, float b, float a);
 }
 
 template <typename T>
@@ -78,29 +79,20 @@ T invoke(unsigned long long hash, A1 a1, A2 a2, A3 a3, A4 a4, A5 a5) {
     return *reinterpret_cast<T*>(nativeCall());
 }
 
-struct Vector3 {
-    float x;
-    DWORD _padX;
-    float y;
-    DWORD _padY;
-    float z;
-    DWORD _padZ;
-};
-
+// Native Hashes
 const unsigned long long PLAYER_PED_ID = 0xD80958FC74E988A6;
-const unsigned long long PLAYER_ID = 0x4F8644AF03D0E0D6;
 const unsigned long long SET_PED_COMPONENT_VARIATION = 0x262B14F48D29DE80;
+const unsigned long long SET_PED_PROP_INDEX = 0x93376B65A266EB5F;
+const unsigned long long CLEAR_ALL_PED_PROPS = 0xCD8A7537A9B52F06;
 const unsigned long long REMOVE_ALL_PED_WEAPONS = 0xF25DF915FA38C5F3;
 const unsigned long long GIVE_WEAPON_TO_PED = 0xBF0FD6E56C964FCB;
+const unsigned long long SET_CURRENT_PED_WEAPON = 0xADF692B254977C0C;
 const unsigned long long SET_PED_ARMOUR = 0xCEA04D83135264CC;
 const unsigned long long SET_ENTITY_HEALTH = 0x6B76DC1F3AE6E6A3;
-const unsigned long long GET_ENTITY_HEALTH = 0xEEF059FAD016D209;
 const unsigned long long SET_ENTITY_COORDS = 0x06843DA7060A026B;
 const unsigned long long SET_ENTITY_HEADING = 0x8E2530AA8ADA980E;
-const unsigned long long GET_ENTITY_COORDS = 0x3FEF770D40960D5A;
 const unsigned long long IS_ENTITY_DEAD = 0x5F9532F3B5CC2551;
 const unsigned long long DRAW_RECT = 0x3A618A217E5154F0;
-const unsigned long long DRAW_MARKER = 0x28477EC23D892089;
 const unsigned long long SET_TEXT_FONT = 0x66E0276CC5F6B9DA;
 const unsigned long long SET_TEXT_SCALE = 0x07C837F9A01C34C9;
 const unsigned long long SET_TEXT_COLOUR = 0xBE6B23FFA53FB442;
@@ -109,37 +101,36 @@ const unsigned long long BEGIN_TEXT_COMMAND_DISPLAY_TEXT = 0x25FBB336DF1804CB;
 const unsigned long long ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME = 0x6C188BE134E074AA;
 const unsigned long long END_TEXT_COMMAND_DISPLAY_TEXT = 0xCD015E5BB0D96A57;
 const unsigned long long IS_CONTROL_JUST_PRESSED = 0x580417101DDB492F;
-const unsigned long long SET_PLAYER_HEALTH_RECHARGE_MULTIPLIER = 0x5DB660B38DD98A31;
-const unsigned long long NETWORK_SPENT_CASH_DROP = 0x289016EC778D60E0;
-const unsigned long long REQUEST_IPL = 0x41B4893843BBDB74;
-const unsigned long long REMOVE_IPL = 0xEE6C5AD3ECE0A82D;
-const unsigned long long ADD_BLIP_FOR_COORD = 0x5A039BB0BCA604B6;
-const unsigned long long SET_BLIP_SPRITE = 0xDF735600A4696DAF;
-const unsigned long long SET_BLIP_COLOUR = 0x03D7FB09E75D6B7E;
-const unsigned long long SET_BLIP_SCALE = 0xD38744167B2FA257;
-const unsigned long long SET_BLIP_AS_SHORT_RANGE = 0xBE8BE4FE60E27B72;
-const unsigned long long BEGIN_TEXT_COMMAND_SET_BLIP_NAME = 0xF9113A30DE5C6670;
-const unsigned long long END_TEXT_COMMAND_SET_BLIP_NAME = 0xBC38B49BCB83BC9B;
+const unsigned long long IS_DISABLED_CONTROL_JUST_PRESSED = 0x91AEF906BCA88877;
+const unsigned long long DISABLE_CONTROL_ACTION = 0xFE99B66D079CF6BC;
 
-// Inside Pillbox Hill Hospital (Main Lobby)
-const float HOSP_SPAWN_X = 319.8f;
-const float HOSP_SPAWN_Y = -580.8f;
-const float HOSP_SPAWN_Z = 43.3f;
-const float HOSP_SPAWN_HEADING = 70.0f;
+// Outside Pillbox Hill Hospital Entrance
+const float OUT_HOSP_X = 298.6f;
+const float OUT_HOSP_Y = -584.5f;
+const float OUT_HOSP_Z = 43.3f;
+const float OUT_HOSP_HEADING = 75.0f;
 
-// Red Circle Healing Zone (Inside Hospital Lobby)
-const float HEAL_ZONE_X = 313.5f;
-const float HEAL_ZONE_Y = -578.5f;
-const float HEAL_ZONE_Z = 42.3f;
-
+// State
 int savedRole = -1;
 bool menuOpen = false;
 bool wasDead = false;
-bool injuredAfterDeath = false;
 int selectedIndex = 0;
-Blip hospitalBlip = 0;
-const std::vector<std::string> roles = { "POLICE", "GANG", "ARMY", "CIVILIAN" };
+int bgTextureId = -1;
+ULONGLONG weaponBanEndTime = 0;
+
+const std::vector<std::string> roles = {
+    "POLICE - BAREWBAR",
+    "POLICE - JEGR",
+    "POLICE - AFSAR",
+    "GANG - BAREWBAR",
+    "GANG - JEGR",
+    "GANG - AFSAR",
+    "ARMY",
+    "CIVILIAN"
+};
+
 const char* SAVE_FILE = "shadaxu_role.txt";
+const char* BG_IMAGE_FILE = "shadaxu_bg.png";
 
 void DrawRect2D(float x, float y, float width, float height, int r, int g, int b, int a) {
     nativeInit(DRAW_RECT);
@@ -151,63 +142,6 @@ void DrawRect2D(float x, float y, float width, float height, int r, int g, int b
     nativePush64(toU64(g));
     nativePush64(toU64(b));
     nativePush64(toU64(a));
-    nativeCall();
-}
-
-void LoadHospitalInterior() {
-    invoke<int>(REMOVE_IPL, "rc12b_fixed");
-    invoke<int>(REMOVE_IPL, "rc12b_destroyed");
-    invoke<int>(REMOVE_IPL, "rc12b_hospitalinterior_lod");
-    invoke<int>(REQUEST_IPL, "rc12b_default");
-    invoke<int>(REQUEST_IPL, "rc12b_hospitalinterior");
-}
-
-void CreateMedicBlip() {
-    nativeInit(ADD_BLIP_FOR_COORD);
-    nativePush64(toU64(HEAL_ZONE_X));
-    nativePush64(toU64(HEAL_ZONE_Y));
-    nativePush64(toU64(HEAL_ZONE_Z));
-    hospitalBlip = *reinterpret_cast<Blip*>(nativeCall());
-
-    invoke<int>(SET_BLIP_SPRITE, hospitalBlip, 61);
-    invoke<int>(SET_BLIP_COLOUR, hospitalBlip, 1);
-    nativeInit(SET_BLIP_SCALE);
-    nativePush64(toU64(hospitalBlip));
-    nativePush64(toU64(0.9f));
-    nativeCall();
-    invoke<int>(SET_BLIP_AS_SHORT_RANGE, hospitalBlip, 0);
-
-    invoke<int>(BEGIN_TEXT_COMMAND_SET_BLIP_NAME, "STRING");
-    invoke<int>(ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME, "Hospital / Medic");
-    invoke<int>(END_TEXT_COMMAND_SET_BLIP_NAME, hospitalBlip);
-}
-
-void DrawMarker3D(int type, float x, float y, float z, float scaleX, float scaleY, float scaleZ, int r, int g, int b, int a) {
-    nativeInit(DRAW_MARKER);
-    nativePush64(toU64(type));
-    nativePush64(toU64(x));
-    nativePush64(toU64(y));
-    nativePush64(toU64(z));
-    nativePush64(toU64(0.0f));
-    nativePush64(toU64(0.0f));
-    nativePush64(toU64(0.0f));
-    nativePush64(toU64(0.0f));
-    nativePush64(toU64(0.0f));
-    nativePush64(toU64(0.0f));
-    nativePush64(toU64(scaleX));
-    nativePush64(toU64(scaleY));
-    nativePush64(toU64(scaleZ));
-    nativePush64(toU64(r));
-    nativePush64(toU64(g));
-    nativePush64(toU64(b));
-    nativePush64(toU64(a));
-    nativePush64(toU64(0));
-    nativePush64(toU64(0));
-    nativePush64(toU64(2));
-    nativePush64(toU64(0));
-    nativePush64(toU64(0));
-    nativePush64(toU64(0));
-    nativePush64(toU64(0));
     nativeCall();
 }
 
@@ -250,6 +184,11 @@ int LoadRoleFromFile() {
     return -1;
 }
 
+bool FileExists(const char* name) {
+    std::ifstream f(name);
+    return f.good();
+}
+
 void DrawTextLabel(const char* text, float x, float y, float scale, int r, int g, int b, bool center) {
     invoke<int>(SET_TEXT_FONT, 4);
     nativeInit(SET_TEXT_SCALE);
@@ -266,94 +205,183 @@ void DrawTextLabel(const char* text, float x, float y, float scale, int r, int g
     nativeCall();
 }
 
-void ApplyRole(int index) {
+int GetCooldownSecondsForRole(int index) {
+    if (index >= 0 && index <= 2) return 5 * 60; // Police: 5 minutes
+    if (index >= 3 && index <= 5) return 7 * 60; // Gang: 7 minutes
+    if (index == 6) return 4 * 60;               // Army: 4 minutes
+    return 10 * 60;                              // Civilian: 10 minutes
+}
+
+void GiveRoleWeapons(int index) {
     if (index < 0 || index >= (int)roles.size()) return;
     Ped ped = invoke<Ped>(PLAYER_PED_ID);
     invoke<int>(REMOVE_ALL_PED_WEAPONS, ped, 1);
 
-    if (index == 0) { // POLICE
+    if (index == 0) { // POLICE - BAREWBAR
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x83BF0278, 500, 0, 1);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x5EF9FEC4, 250, 0, 0);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x3656C8C1, 10, 0, 0);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x678B81B1, 1, 0, 0);
+    }
+    else if (index == 1) { // POLICE - JEGR
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x2BE6766B, 400, 0, 1);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x5EF9FEC4, 250, 0, 0);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x3656C8C1, 10, 0, 0);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x678B81B1, 1, 0, 0);
+    }
+    else if (index == 2) { // POLICE - AFSAR
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x1B06D571, 250, 0, 1);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x3656C8C1, 10, 0, 0);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x678B81B1, 1, 0, 0);
+    }
+    else if (index == 3) { // GANG - BAREWBAR
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0xBFEFFF6D, 500, 0, 1);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x22D8FE39, 250, 0, 0);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x99B507EA, 1, 0, 0);
+    }
+    else if (index == 4) { // GANG - JEGR
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x13532244, 400, 0, 1);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x22D8FE39, 250, 0, 0);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x99B507EA, 1, 0, 0);
+    }
+    else if (index == 5) { // GANG - AFSAR
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x1B06D571, 250, 0, 1);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x958A4A8F, 1, 0, 0);
+    }
+    else if (index == 6) { // ARMY
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x83BF0278, 800, 0, 1);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x7FD62962, 600, 0, 0);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x5EF9FEC4, 250, 0, 0);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x93E220BD, 10, 0, 0);
+    }
+}
+
+void ApplyRole(int index, bool withWeapons) {
+    if (index < 0 || index >= (int)roles.size()) return;
+    Ped ped = invoke<Ped>(PLAYER_PED_ID);
+    invoke<int>(REMOVE_ALL_PED_WEAPONS, ped, 1);
+    invoke<int>(CLEAR_ALL_PED_PROPS, ped);
+
+    if (index == 0) { // POLICE - BAREWBAR
         invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 11, 55, 0, 2);
         invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 4, 35, 0, 2);
         invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 6, 25, 0, 2);
         invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 8, 58, 0, 2);
+        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 9, 12, 1, 2);
+        invoke<int>(SET_PED_PROP_INDEX, ped, 0, 46, 0, 1);
         invoke<int>(SET_PED_ARMOUR, ped, 100);
-        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x1B06D571, 250, 0, 1);
-        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x678B81B1, 1, 0, 0);
-        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x3656C8C1, 10, 0, 0);
     }
-    else if (index == 1) { // GANG
+    else if (index == 1) { // POLICE - JEGR
+        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 11, 55, 0, 2);
+        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 4, 35, 0, 2);
+        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 6, 25, 0, 2);
+        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 8, 58, 0, 2);
+        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 9, 10, 0, 2);
+        invoke<int>(SET_PED_ARMOUR, ped, 100);
+    }
+    else if (index == 2) { // POLICE - AFSAR
+        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 11, 55, 0, 2);
+        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 4, 35, 0, 2);
+        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 6, 25, 0, 2);
+        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 8, 58, 0, 2);
+        invoke<int>(SET_PED_ARMOUR, ped, 75);
+    }
+    else if (index == 3) { // GANG - BAREWBAR
+        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 11, 70, 0, 2);
+        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 4, 24, 0, 2);
+        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 6, 10, 0, 2);
+        invoke<int>(SET_PED_PROP_INDEX, ped, 1, 5, 0, 1);
+        invoke<int>(SET_PED_ARMOUR, ped, 100);
+    }
+    else if (index == 4) { // GANG - JEGR
+        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 11, 14, 1, 2);
+        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 4, 5, 0, 2);
+        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 6, 7, 0, 2);
+        invoke<int>(SET_PED_ARMOUR, ped, 75);
+    }
+    else if (index == 5) { // GANG - AFSAR
         invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 11, 14, 0, 2);
         invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 4, 5, 0, 2);
         invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 6, 7, 0, 2);
         invoke<int>(SET_PED_ARMOUR, ped, 50);
-        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x22D8FE39, 250, 0, 1);
-        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x99B507EA, 1, 0, 0);
     }
-    else if (index == 2) { // ARMY
+    else if (index == 6) { // ARMY
         invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 11, 220, 0, 2);
         invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 4, 87, 0, 2);
         invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 6, 24, 0, 2);
+        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 9, 16, 2, 2);
+        invoke<int>(SET_PED_PROP_INDEX, ped, 0, 106, 0, 1);
         invoke<int>(SET_PED_ARMOUR, ped, 100);
-        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x83BF0278, 500, 0, 1);
-        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x1B06D571, 250, 0, 0);
     }
-    else if (index == 3) { // CIVILIAN
+    else if (index == 7) { // CIVILIAN
         invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 11, 0, 0, 2);
         invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 4, 0, 0, 2);
         invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 6, 1, 0, 2);
         invoke<int>(SET_PED_ARMOUR, ped, 0);
     }
+
+    if (withWeapons) {
+        GiveRoleWeapons(index);
+    }
 }
 
-void DrawShadaxuMenu() {
-    float x = 0.16f;
-    float y = 0.25f;
-    float width = 0.22f;
+void DrawShadaxuCenterMenu() {
+    float cx = 0.50f;
+    float cy = 0.50f;
+    float cardW = 0.34f;
+    float cardH = 0.58f;
 
-    DrawRect2D(x, y, width, 0.065f, 15, 15, 20, 240);
-    DrawRect2D(x, y + 0.032f, width, 0.004f, 0, 180, 255, 255);
-    DrawTextLabel("SHADAXU", x, y - 0.018f, 0.65f, 255, 255, 255, true);
+    DrawRect2D(cx, cy, cardW + 0.008f, cardH + 0.012f, 200, 10, 15, 235);
+    DrawRect2D(cx, cy, cardW, cardH, 10, 10, 12, 245);
 
-    float subY = y + 0.048f;
-    DrawRect2D(x, subY, width, 0.030f, 25, 25, 35, 230);
-    DrawTextLabel("SELECT YOUR ROLE (ONCE)", x, subY - 0.011f, 0.35f, 0, 180, 255, true);
+    if (bgTextureId != -1) {
+        drawTexture(bgTextureId, 0, 0, 100, cardW, cardH, 0.5f, 0.5f, cx, cy, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.85f);
+        DrawRect2D(cx, cy, cardW, cardH, 0, 0, 0, 110);
+    } else {
+        DrawRect2D(cx, cy - 0.19f, cardW, 0.14f, 45, 5, 10, 180);
+        DrawTextLabel("SHADAXU", cx, cy - 0.24f, 0.85f, 220, 20, 30, true);
+    }
+
+    float listStartY = cy - 0.11f;
+    DrawRect2D(cx, listStartY - 0.032f, cardW - 0.03f, 0.028f, 160, 10, 15, 220);
+    DrawTextLabel("HALBZHARDNI ROLE (YAK JAR)", cx, listStartY - 0.043f, 0.34f, 255, 255, 255, true);
 
     for (int i = 0; i < (int)roles.size(); i++) {
-        float itemY = subY + 0.034f + (i * 0.038f);
+        float itemY = listStartY + (i * 0.043f);
         if (i == selectedIndex) {
-            DrawRect2D(x, itemY, width, 0.036f, 0, 150, 255, 220);
-            DrawTextLabel(roles[i].c_str(), x, itemY - 0.013f, 0.45f, 255, 255, 255, true);
+            DrawRect2D(cx, itemY, cardW - 0.03f, 0.038f, 210, 15, 25, 235);
+            DrawTextLabel(roles[i].c_str(), cx, itemY - 0.014f, 0.44f, 255, 255, 255, true);
         } else {
-            DrawRect2D(x, itemY, width, 0.036f, 10, 10, 15, 200);
-            DrawTextLabel(roles[i].c_str(), x, itemY - 0.013f, 0.42f, 200, 200, 200, true);
+            DrawRect2D(cx, itemY, cardW - 0.03f, 0.038f, 15, 15, 18, 195);
+            DrawTextLabel(roles[i].c_str(), cx, itemY - 0.014f, 0.40f, 210, 210, 210, true);
         }
     }
+
+    float footY = listStartY + ((int)roles.size() * 0.043f) + 0.008f;
+    DrawTextLabel("[DOWN] XWARAWA  |  [A] HALBZHARDN  |  [X] GARANAWA", cx, footY, 0.30f, 255, 90, 90, true);
 }
 
 void ScriptMain() {
     scriptWait(2000);
 
-    LoadHospitalInterior();
-    CreateMedicBlip();
+    if (FileExists(BG_IMAGE_FILE)) {
+        bgTextureId = createTexture(BG_IMAGE_FILE);
+    }
 
     savedRole = LoadRoleFromFile();
     if (savedRole == -1) {
         menuOpen = true;
     } else {
         menuOpen = false;
-        ApplyRole(savedRole);
+        ApplyRole(savedRole, true);
     }
 
     while (true) {
         Ped ped = invoke<Ped>(PLAYER_PED_ID);
-        Player player = invoke<Player>(PLAYER_ID);
         bool isDead = (invoke<int>(IS_ENTITY_DEAD, ped, 0) != 0);
+        ULONGLONG now = GetTickCount64();
 
-        nativeInit(SET_PLAYER_HEALTH_RECHARGE_MULTIPLIER);
-        nativePush64(toU64(player));
-        nativePush64(toU64(0.0f));
-        nativeCall();
-
+        // Respawn OUTSIDE Hospital with FULL HEALTH & Start Weapon Ban Timer
         if (isDead) {
             wasDead = true;
         } else if (wasDead && !isDead) {
@@ -361,46 +389,56 @@ void ScriptMain() {
             scriptWait(1500);
             ped = invoke<Ped>(PLAYER_PED_ID);
 
-            LoadHospitalInterior();
-            TeleportEntity(ped, HOSP_SPAWN_X, HOSP_SPAWN_Y, HOSP_SPAWN_Z, HOSP_SPAWN_HEADING);
+            TeleportEntity(ped, OUT_HOSP_X, OUT_HOSP_Y, OUT_HOSP_Z, OUT_HOSP_HEADING);
+            invoke<int>(SET_ENTITY_HEALTH, ped, 200, 0);
 
             if (savedRole != -1) {
-                ApplyRole(savedRole);
-            }
-
-            invoke<int>(SET_ENTITY_HEALTH, ped, 115, 0);
-            invoke<int>(SET_PED_ARMOUR, ped, 0);
-            injuredAfterDeath = true;
-        }
-
-        if (injuredAfterDeath && !isDead) {
-            int curHealth = invoke<int>(GET_ENTITY_HEALTH, ped);
-            if (curHealth > 115) {
-                invoke<int>(SET_ENTITY_HEALTH, ped, 115, 0);
+                int waitSec = GetCooldownSecondsForRole(savedRole);
+                weaponBanEndTime = GetTickCount64() + (static_cast<ULONGLONG>(waitSec) * 1000ULL);
+                ApplyRole(savedRole, false); // Apply clothes & armor WITHOUT weapons first
             }
         }
 
-        DrawMarker3D(1, HEAL_ZONE_X, HEAL_ZONE_Y, HEAL_ZONE_Z, 2.0f, 2.0f, 1.0f, 255, 0, 0, 200);
+        // Enforce Weapon Ban & Draw Red Timer on Right Side of Screen
+        if (weaponBanEndTime > 0 && !isDead) {
+            if (now < weaponBanEndTime) {
+                int remainingSec = static_cast<int>((weaponBanEndTime - now) / 1000ULL) + 1;
+                int mins = remainingSec / 60;
+                int secs = remainingSec % 60;
 
-        Vector3 pos = invoke<Vector3>(GET_ENTITY_COORDS, ped, 1);
-        float dx = pos.x - HEAL_ZONE_X;
-        float dy = pos.y - HEAL_ZONE_Y;
-        float dz = pos.z - HEAL_ZONE_Z;
-        float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+                // Force unarmed & block weapon selection / firing
+                invoke<int>(SET_CURRENT_PED_WEAPON, ped, 0xA2719263, 1); // WEAPON_UNARMED
+                invoke<int>(DISABLE_CONTROL_ACTION, 0, 24, 1);  // Attack / Fire
+                invoke<int>(DISABLE_CONTROL_ACTION, 0, 25, 1);  // Aim
+                invoke<int>(DISABLE_CONTROL_ACTION, 0, 37, 1);  // Select Weapon Wheel
+                invoke<int>(DISABLE_CONTROL_ACTION, 0, 140, 1); // Melee Light
+                invoke<int>(DISABLE_CONTROL_ACTION, 0, 141, 1); // Melee Heavy
+                invoke<int>(DISABLE_CONTROL_ACTION, 0, 142, 1); // Melee Alternate
 
-        if (dist < 2.0f && !isDead) {
-            DrawRect2D(0.5f, 0.85f, 0.36f, 0.045f, 15, 15, 20, 220);
-            DrawTextLabel("PRESS [E / SPRINT] TO BUY HEALTH ($500)", 0.5f, 0.838f, 0.42f, 255, 60, 60, true);
+                // Draw Red Warning Box on Right Side of Screen
+                char timerBuf[64];
+                std::snprintf(timerBuf, sizeof(timerBuf), "CHAK QADAGHAYA: %02d:%02d", mins, secs);
 
-            if (invoke<int>(IS_CONTROL_JUST_PRESSED, 0, 51) || invoke<int>(IS_CONTROL_JUST_PRESSED, 0, 21)) {
-                injuredAfterDeath = false;
-                invoke<int>(SET_ENTITY_HEALTH, ped, 200, 0);
-                invoke<int>(NETWORK_SPENT_CASH_DROP, 500, 0, 0);
+                float rx = 0.85f;
+                float ry = 0.22f;
+                DrawRect2D(rx, ry, 0.25f, 0.048f, 15, 10, 10, 225);
+                DrawRect2D(rx, ry + 0.023f, 0.25f, 0.003f, 230, 20, 20, 255);
+                DrawTextLabel(timerBuf, rx, ry - 0.014f, 0.42f, 255, 35, 35, true);
+            } else {
+                // Cooldown finished: restore role weapons automatically
+                weaponBanEndTime = 0;
+                if (savedRole != -1) {
+                    GiveRoleWeapons(savedRole);
+                }
             }
         }
 
+        // Centered SHADAXU Role Menu (Opens ONCE)
         if (menuOpen && savedRole == -1) {
-            DrawShadaxuMenu();
+            invoke<int>(DISABLE_CONTROL_ACTION, 0, 21, 1); // Sprint (A)
+            invoke<int>(DISABLE_CONTROL_ACTION, 0, 22, 1); // Jump (X)
+
+            DrawShadaxuCenterMenu();
 
             if (invoke<int>(IS_CONTROL_JUST_PRESSED, 0, 172)) {
                 selectedIndex--;
@@ -410,10 +448,13 @@ void ScriptMain() {
                 selectedIndex++;
                 if (selectedIndex >= (int)roles.size()) selectedIndex = 0;
             }
-            if (invoke<int>(IS_CONTROL_JUST_PRESSED, 0, 176)) {
+            if (invoke<int>(IS_DISABLED_CONTROL_JUST_PRESSED, 0, 22)) {
+                selectedIndex = 0;
+            }
+            if (invoke<int>(IS_DISABLED_CONTROL_JUST_PRESSED, 0, 21)) {
                 savedRole = selectedIndex;
                 SaveRoleToFile(savedRole);
-                ApplyRole(savedRole);
+                ApplyRole(savedRole, true);
                 menuOpen = false;
             }
         }
