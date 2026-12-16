@@ -5,6 +5,8 @@
 #include <cstring>
 #include <cstdio>
 
+#pragma comment(lib, "user32.lib")
+
 typedef unsigned long DWORD;
 typedef int Ped;
 typedef int Player;
