@@ -114,6 +114,7 @@ const unsigned long long ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME = 0x6C188BE134
 const unsigned long long END_TEXT_COMMAND_DISPLAY_TEXT = 0xCD015E5BB0D96A57;
 const unsigned long long IS_CONTROL_JUST_PRESSED = 0x580417101DDB492F;
 const unsigned long long IS_DISABLED_CONTROL_JUST_PRESSED = 0x91AEF906BCA88877;
+const unsigned long long IS_DISABLED_CONTROL_PRESSED = 0xE2587F8CBBD87B1D;
 const unsigned long long DISABLE_CONTROL_ACTION = 0xFE99B66D079CF6BC;
 
 const float OUT_HOSP_X = 298.6f;
@@ -129,8 +130,9 @@ bool wasDead = false;
 int bgTextureId = -1;
 ULONGLONG weaponBanEndTime = 0;
 ULONGLONG lastNavTime = 0;
-ULONGLONG lastActionTime = 0;
 ULONGLONG lastModelCheckTime = 0;
+bool wasAPressed = false;
+bool wasXPressed = false;
 
 const std::vector<std::string> mainMenuItems = { "POLICE", "GANG", "ARMY", "CIVIL" };
 const std::vector<std::string> policeRankItems = { "BAREWBAR", "JEGRE BAREWBAR", "AFSAR" };
@@ -221,16 +223,16 @@ void DrawTextLabel(const char* text, float x, float y, float scale, int r, int g
 }
 
 const char* GetModelNameForRole(int index) {
-    if (index == 0) return "s_m_m_ciasec_01";   // 0: POLICE - BAREWBAR
-    if (index == 1) return "s_m_m_fibsec_01";   // 1: POLICE - JEGRE BAREWBAR
-    if (index == 2) return "s_m_y_cop_01";      // 2: POLICE - AFSAR
-    if (index == 3) return "s_m_m_highsec_02";  // 3: GANG - SAROK GANG
-    if (index == 4) return "g_m_m_armboss_01";  // 4: GANG - JEGRE GANG
-    if (index == 5) return "s_m_m_highsec_01";  // 5: GANG - GANG MEMBER
-    if (index == 6) return "s_m_m_marine_01";   // 6: ARMY - GENERAL
-    if (index == 7) return "s_m_y_blackops_01"; // 7: ARMY - COMMANDER
-    if (index == 8) return "s_m_y_marine_01";   // 8: ARMY - ARMY
-    return "a_m_y_hipster_01";                  // 9: CIVIL
+    if (index == 0) return "s_m_m_ciasec_01";
+    if (index == 1) return "s_m_m_fibsec_01";
+    if (index == 2) return "s_m_y_cop_01";
+    if (index == 3) return "s_m_m_highsec_02";
+    if (index == 4) return "g_m_m_armboss_01";
+    if (index == 5) return "s_m_m_highsec_01";
+    if (index == 6) return "s_m_m_marine_01";
+    if (index == 7) return "s_m_y_blackops_01";
+    if (index == 8) return "s_m_y_marine_01";
+    return "a_m_y_hipster_01";
 }
 
 void ForcePlayerRoleModel(int index) {
@@ -260,10 +262,10 @@ void ForcePlayerRoleModel(int index) {
 }
 
 int GetCooldownSecondsForRole(int index) {
-    if (index >= 0 && index <= 2) return 5 * 60; // Police: 5 mins
-    if (index >= 3 && index <= 5) return 7 * 60; // Gang: 7 mins
-    if (index >= 6 && index <= 8) return 4 * 60; // Army: 4 mins
-    return 10 * 60;                              // Civil: 10 mins
+    if (index >= 0 && index <= 2) return 5 * 60;
+    if (index >= 3 && index <= 5) return 7 * 60;
+    if (index >= 6 && index <= 8) return 4 * 60;
+    return 10 * 60;
 }
 
 void GiveRoleWeapons(int index) {
@@ -271,32 +273,32 @@ void GiveRoleWeapons(int index) {
     Ped ped = invoke<Ped>(PLAYER_PED_ID);
     invoke<int>(REMOVE_ALL_PED_WEAPONS, ped, 1);
 
-    if (index == 0 || index == 1) { // POLICE - BAREWBAR & JEGRE (M4 + Pistol + Taser)
+    if (index == 0 || index == 1) {
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x83BF0278, 500, 0, 1);
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x1B06D571, 250, 0, 0);
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x3656C8C1, 20, 0, 0);
     }
-    else if (index == 2) { // POLICE - AFSAR (SMG + Pistol + Taser)
+    else if (index == 2) {
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x2BE6766B, 400, 0, 1);
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x1B06D571, 250, 0, 0);
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x3656C8C1, 20, 0, 0);
     }
-    else if (index == 3) { // GANG - SAROK GANG (M4 + Rifle + Taser + Pistol)
+    else if (index == 3) {
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x83BF0278, 600, 0, 1);
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0xC0A3098D, 600, 0, 0);
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x1B06D571, 250, 0, 0);
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x3656C8C1, 20, 0, 0);
     }
-    else if (index == 4) { // GANG - JEGRE GANG (SMG + Tapr + Taser)
+    else if (index == 4) {
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x2BE6766B, 400, 0, 1);
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0xCD274149, 1, 0, 0);
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x3656C8C1, 20, 0, 0);
     }
-    else if (index == 5) { // GANG - GANG MEMBER (AK + Uzi)
+    else if (index == 5) {
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0xBFEFFF6D, 500, 0, 1);
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x13532244, 400, 0, 0);
     }
-    else if (index >= 6 && index <= 8) { // ARMY (Bikaise + M4 + C4 + RPG + Taser)
+    else if (index >= 6 && index <= 8) {
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x7FD62962, 999, 0, 1);
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x83BF0278, 800, 0, 0);
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x2C3731D9, 15, 0, 0);
@@ -412,12 +414,11 @@ void DrawShadaxuCenterMenu() {
 
     float footY = cy + 0.175f;
     if (menuPage == 0) {
-        DrawTextLabel("[DOWN] XWARAWA  |  [A] KRDNAWA", cx, footY, 0.31f, 255, 90, 90, true);
+        DrawTextLabel("[DOWN] XWARAWA  |  [A] KRDNAWA  |  [P] DAXSTN", cx, footY, 0.29f, 255, 90, 90, true);
     } else {
         DrawTextLabel("[DOWN] XWARAWA | [A] HALBZHARDN | [X] GARANAWA", cx, footY, 0.29f, 255, 90, 90, true);
     }
 }
-
 bool IsUpPressed() {
     return (invoke<int>(IS_CONTROL_JUST_PRESSED, 0, 172) ||
             invoke<int>(IS_DISABLED_CONTROL_JUST_PRESSED, 0, 172) ||
@@ -440,6 +441,12 @@ bool IsDownPressed() {
             (GetAsyncKeyState(VK_DOWN) & 1));
 }
 
+bool IsPKeyPressed() {
+    return ((GetAsyncKeyState(0x50) & 1) ||
+            invoke<int>(IS_CONTROL_JUST_PRESSED, 0, 199) ||
+            invoke<int>(IS_DISABLED_CONTROL_JUST_PRESSED, 0, 199));
+}
+
 void ScriptMain() {
     scriptWait(2000);
 
@@ -453,7 +460,6 @@ void ScriptMain() {
         menuOpen = true;
         menuPage = 0;
         selectedIndex = 0;
-        lastActionTime = GetTickCount64();
     } else {
         menuOpen = false;
         ApplyRole(savedRole, true);
@@ -463,6 +469,16 @@ void ScriptMain() {
         Ped ped = invoke<Ped>(PLAYER_PED_ID);
         bool isDead = (invoke<int>(IS_ENTITY_DEAD, ped, 0) != 0);
         ULONGLONG now = GetTickCount64();
+
+        if (IsPKeyPressed()) {
+            menuOpen = !menuOpen;
+            if (menuOpen) {
+                menuPage = 0;
+                selectedIndex = 0;
+                wasAPressed = false;
+                wasXPressed = false;
+            }
+        }
 
         if (isDead) {
             wasDead = true;
@@ -522,7 +538,7 @@ void ScriptMain() {
             }
         }
 
-        if (menuOpen && savedRole == -1) {
+        if (menuOpen) {
             invoke<int>(DISABLE_CONTROL_ACTION, 0, 21, 1);
             invoke<int>(DISABLE_CONTROL_ACTION, 0, 22, 1);
             invoke<int>(DISABLE_CONTROL_ACTION, 0, 172, 1);
@@ -544,47 +560,48 @@ void ScriptMain() {
                 }
             }
 
-            if (now - lastActionTime > 350) {
-                // Back with X (Jump = 22)
-                if (invoke<int>(IS_DISABLED_CONTROL_JUST_PRESSED, 0, 22)) {
-                    lastActionTime = now;
-                    if (menuPage > 0) {
-                        menuPage = 0;
-                        selectedIndex = 0;
-                    } else {
-                        selectedIndex = 0;
-                    }
-                }
-                // Confirm with A (Sprint = 21)
-                else if (invoke<int>(IS_DISABLED_CONTROL_JUST_PRESSED, 0, 21)) {
-                    lastActionTime = now;
-                    if (menuPage == 0) {
-                        if (selectedIndex == 0) {
-                            menuPage = 1;
-                            selectedIndex = 0;
-                        } else if (selectedIndex == 1) {
-                            menuPage = 2;
-                            selectedIndex = 0;
-                        } else if (selectedIndex == 2) {
-                            menuPage = 3;
-                            selectedIndex = 0;
-                        } else if (selectedIndex == 3) {
-                            savedRole = 9;
-                            SaveRoleToFile(savedRole);
-                            ApplyRole(savedRole, true);
-                            menuOpen = false;
-                        }
-                    } else {
-                        if (menuPage == 1) savedRole = selectedIndex;
-                        else if (menuPage == 2) savedRole = 3 + selectedIndex;
-                        else if (menuPage == 3) savedRole = 6 + selectedIndex;
+            bool isADown = (invoke<int>(IS_DISABLED_CONTROL_PRESSED, 0, 21) != 0);
+            bool isXDown = (invoke<int>(IS_DISABLED_CONTROL_PRESSED, 0, 22) != 0);
 
+            if (wasXPressed && !isXDown) {
+                if (menuPage > 0) {
+                    menuPage = 0;
+                    selectedIndex = 0;
+                } else {
+                    menuOpen = false;
+                }
+            }
+
+            if (wasAPressed && !isADown) {
+                if (menuPage == 0) {
+                    if (selectedIndex == 0) {
+                        menuPage = 1;
+                        selectedIndex = 0;
+                    } else if (selectedIndex == 1) {
+                        menuPage = 2;
+                        selectedIndex = 0;
+                    } else if (selectedIndex == 2) {
+                        menuPage = 3;
+                        selectedIndex = 0;
+                    } else if (selectedIndex == 3) {
+                        savedRole = 9;
                         SaveRoleToFile(savedRole);
                         ApplyRole(savedRole, true);
                         menuOpen = false;
                     }
+                } else {
+                    if (menuPage == 1) savedRole = selectedIndex;
+                    else if (menuPage == 2) savedRole = 3 + selectedIndex;
+                    else if (menuPage == 3) savedRole = 6 + selectedIndex;
+
+                    SaveRoleToFile(savedRole);
+                    ApplyRole(savedRole, true);
+                    menuOpen = false;
                 }
             }
+
+            wasAPressed = isADown;
+            wasXPressed = isXDown;
         }
 
         scriptWait(0);
