@@ -85,7 +85,6 @@ T invoke(unsigned long long hash, A1 a1, A2 a2, A3 a3, A4 a4, A5 a5) {
     return *reinterpret_cast<T*>(nativeCall());
 }
 
-// Native Hashes
 const unsigned long long PLAYER_PED_ID = 0xD80958FC74E988A6;
 const unsigned long long PLAYER_ID = 0x4F8644AF03D0E0D6;
 const unsigned long long GET_HASH_KEY = 0xD24D37CC275948CC;
@@ -94,6 +93,7 @@ const unsigned long long HAS_MODEL_LOADED = 0x98A4EB5D89A0C952;
 const unsigned long long SET_PLAYER_MODEL = 0x00A1CADD00108836;
 const unsigned long long SET_MODEL_AS_NO_LONGER_NEEDED = 0xE532F5D78798DAAB;
 const unsigned long long SET_PED_DEFAULT_COMPONENT_VARIATION = 0x45EEE61580806D63;
+const unsigned long long SET_PED_COMPONENT_VARIATION = 0x262B14F48D29DE80;
 const unsigned long long SET_PED_PROP_INDEX = 0x93376B65A266EB5F;
 const unsigned long long REMOVE_ALL_PED_WEAPONS = 0xF25DF915FA38C5F3;
 const unsigned long long GIVE_WEAPON_TO_PED = 0xBF0FD6E56C964FCB;
@@ -116,32 +116,25 @@ const unsigned long long IS_CONTROL_JUST_PRESSED = 0x580417101DDB492F;
 const unsigned long long IS_DISABLED_CONTROL_JUST_PRESSED = 0x91AEF906BCA88877;
 const unsigned long long DISABLE_CONTROL_ACTION = 0xFE99B66D079CF6BC;
 
-// Outside Pillbox Hill Hospital Entrance
 const float OUT_HOSP_X = 298.6f;
 const float OUT_HOSP_Y = -584.5f;
 const float OUT_HOSP_Z = 43.3f;
 const float OUT_HOSP_HEADING = 75.0f;
 
-// State
 int savedRole = -1;
 bool menuOpen = false;
-bool wasDead = false;
+int menuPage = 0;
 int selectedIndex = 0;
+bool wasDead = false;
 int bgTextureId = -1;
 ULONGLONG weaponBanEndTime = 0;
 ULONGLONG lastNavTime = 0;
 ULONGLONG lastModelCheckTime = 0;
 
-const std::vector<std::string> roles = {
-    "POLICE - BAREWBAR",
-    "POLICE - JEGR",
-    "POLICE - AFSAR",
-    "GANG - BAREWBAR",
-    "GANG - JEGR",
-    "GANG - AFSAR",
-    "ARMY",
-    "CIVILIAN"
-};
+const std::vector<std::string> mainMenuItems = { "POLICE", "GANG", "ARMY", "CIVIL" };
+const std::vector<std::string> policeRankItems = { "BAREWBAR", "JEGRE BAREWBAR", "AFSAR" };
+const std::vector<std::string> gangRankItems = { "SAROK GANG", "JEGRE GANG", "GANG MEMBER" };
+const std::vector<std::string> armyRankItems = { "GENERAL", "COMMANDER", "ARMY" };
 
 const char* SAVE_FILE = "shadaxu_role.txt";
 const char* BG_IMAGE_FILE = "shadaxu_bg.png";
@@ -166,7 +159,6 @@ void DrawRect2D(float x, float y, float width, float height, int r, int g, int b
     nativePush64(toU64(a));
     nativeCall();
 }
-
 void TeleportEntity(Ped ped, float x, float y, float z, float heading) {
     nativeInit(SET_ENTITY_COORDS);
     nativePush64(toU64(ped));
@@ -200,7 +192,7 @@ int LoadRoleFromFile() {
         in >> role;
         in.close();
     }
-    if (role >= 0 && role < (int)roles.size()) {
+    if (role >= 0 && role <= 9) {
         return role;
     }
     return -1;
@@ -228,18 +220,20 @@ void DrawTextLabel(const char* text, float x, float y, float scale, int r, int g
 }
 
 const char* GetModelNameForRole(int index) {
-    if (index == 0) return "s_m_y_hwaycop_01";   // Police Director
-    if (index == 1) return "s_m_y_cop_01";       // Police Deputy
-    if (index == 2) return "s_m_y_cop_01";       // Police Officer
-    if (index == 3) return "g_m_y_famfor_01";    // Gang Boss
-    if (index == 4) return "g_m_y_ballaorig_01"; // Gang Underboss
-    if (index == 5) return "g_m_y_mexgoon_01";   // Gang Member
-    if (index == 6) return "s_m_y_marine_01";    // Army Soldier
-    return "a_m_y_hipster_01";                   // Civilian
+    if (index == 0) return "s_m_m_ciasec_01";
+    if (index == 1) return "s_m_m_fibsec_01";
+    if (index == 2) return "s_m_y_cop_01";
+    if (index == 3) return "s_m_m_highsec_02";
+    if (index == 4) return "g_m_m_armboss_01";
+    if (index == 5) return "s_m_m_highsec_01";
+    if (index == 6) return "s_m_m_marine_01";
+    if (index == 7) return "s_m_y_blackops_01";
+    if (index == 8) return "s_m_y_marine_01";
+    return "a_m_y_hipster_01";
 }
 
 void ForcePlayerRoleModel(int index) {
-    if (index < 0 || index >= (int)roles.size()) return;
+    if (index < 0 || index > 9) return;
     const char* modelName = GetModelNameForRole(index);
     Hash modelHash = invoke<Hash>(GET_HASH_KEY, modelName);
     Ped currentPed = invoke<Ped>(PLAYER_PED_ID);
@@ -265,88 +259,96 @@ void ForcePlayerRoleModel(int index) {
 }
 
 int GetCooldownSecondsForRole(int index) {
-    if (index >= 0 && index <= 2) return 5 * 60; // Police: 5 minutes
-    if (index >= 3 && index <= 5) return 7 * 60; // Gang: 7 minutes
-    if (index == 6) return 4 * 60;               // Army: 4 minutes
-    return 10 * 60;                              // Civilian: 10 minutes
+    if (index >= 0 && index <= 2) return 5 * 60;
+    if (index >= 3 && index <= 5) return 7 * 60;
+    if (index >= 6 && index <= 8) return 4 * 60;
+    return 10 * 60;
 }
 
 void GiveRoleWeapons(int index) {
-    if (index < 0 || index >= (int)roles.size()) return;
+    if (index < 0 || index > 9) return;
     Ped ped = invoke<Ped>(PLAYER_PED_ID);
     invoke<int>(REMOVE_ALL_PED_WEAPONS, ped, 1);
 
-    if (index == 0) { // POLICE - BAREWBAR
+    if (index == 0 || index == 1) {
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x83BF0278, 500, 0, 1);
-        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x5EF9FEC4, 250, 0, 0);
-        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x3656C8C1, 10, 0, 0);
-        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x678B81B1, 1, 0, 0);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x1B06D571, 250, 0, 0);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x3656C8C1, 20, 0, 0);
     }
-    else if (index == 1) { // POLICE - JEGR
+    else if (index == 2) {
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x2BE6766B, 400, 0, 1);
-        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x5EF9FEC4, 250, 0, 0);
-        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x3656C8C1, 10, 0, 0);
-        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x678B81B1, 1, 0, 0);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x1B06D571, 250, 0, 0);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x3656C8C1, 20, 0, 0);
     }
-    else if (index == 2) { // POLICE - AFSAR
-        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x1B06D571, 250, 0, 1);
-        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x3656C8C1, 10, 0, 0);
-        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x678B81B1, 1, 0, 0);
+    else if (index == 3) {
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x83BF0278, 600, 0, 1);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0xC0A3098D, 600, 0, 0);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x1B06D571, 250, 0, 0);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x3656C8C1, 20, 0, 0);
     }
-    else if (index == 3) { // GANG - BAREWBAR
+    else if (index == 4) {
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x2BE6766B, 400, 0, 1);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0xCD274149, 1, 0, 0);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x3656C8C1, 20, 0, 0);
+    }
+    else if (index == 5) {
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0xBFEFFF6D, 500, 0, 1);
-        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x22D8FE39, 250, 0, 0);
-        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x99B507EA, 1, 0, 0);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x13532244, 400, 0, 0);
     }
-    else if (index == 4) { // GANG - JEGR
-        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x13532244, 400, 0, 1);
-        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x22D8FE39, 250, 0, 0);
-        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x99B507EA, 1, 0, 0);
-    }
-    else if (index == 5) { // GANG - AFSAR
-        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x1B06D571, 250, 0, 1);
-        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x958A4A8F, 1, 0, 0);
-    }
-    else if (index == 6) { // ARMY
-        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x83BF0278, 800, 0, 1);
-        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x7FD62962, 600, 0, 0);
-        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x5EF9FEC4, 250, 0, 0);
-        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x93E220BD, 10, 0, 0);
+    else if (index >= 6 && index <= 8) {
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x7FD62962, 999, 0, 1);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x83BF0278, 800, 0, 0);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x2C3731D9, 15, 0, 0);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0xB1CA77B1, 10, 0, 0);
+        invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x3656C8C1, 20, 0, 0);
     }
 }
-
 void ApplyRole(int index, bool withWeapons) {
-    if (index < 0 || index >= (int)roles.size()) return;
+    if (index < 0 || index > 9) return;
 
     ForcePlayerRoleModel(index);
 
     Ped ped = invoke<Ped>(PLAYER_PED_ID);
     invoke<int>(REMOVE_ALL_PED_WEAPONS, ped, 1);
 
-    if (index == 0) { // POLICE - BAREWBAR
-        invoke<int>(SET_PED_PROP_INDEX, ped, 0, 0, 0, 1);
+    if (index == 0) {
+        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 0, 0, 0, 2);
+        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 3, 0, 0, 2);
+        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 4, 0, 0, 2);
         invoke<int>(SET_PED_ARMOUR, ped, 100);
     }
-    else if (index == 1) { // POLICE - JEGR
+    else if (index == 1) {
+        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 3, 1, 0, 2);
         invoke<int>(SET_PED_ARMOUR, ped, 100);
     }
-    else if (index == 2) { // POLICE - AFSAR
+    else if (index == 2) {
         invoke<int>(SET_PED_ARMOUR, ped, 75);
     }
-    else if (index == 3) { // GANG - BAREWBAR
+    else if (index == 3) {
+        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 3, 0, 0, 2);
+        invoke<int>(SET_PED_PROP_INDEX, ped, 1, 0, 0, 1);
         invoke<int>(SET_PED_ARMOUR, ped, 100);
     }
-    else if (index == 4) { // GANG - JEGR
+    else if (index == 4) {
         invoke<int>(SET_PED_ARMOUR, ped, 75);
     }
-    else if (index == 5) { // GANG - AFSAR
+    else if (index == 5) {
+        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 3, 0, 0, 2);
+        invoke<int>(SET_PED_PROP_INDEX, ped, 1, 0, 0, 1);
         invoke<int>(SET_PED_ARMOUR, ped, 50);
     }
-    else if (index == 6) { // ARMY
+    else if (index == 6) {
+        invoke<int>(SET_PED_PROP_INDEX, ped, 0, 1, 0, 1);
+        invoke<int>(SET_PED_ARMOUR, ped, 100);
+    }
+    else if (index == 7) {
+        invoke<int>(SET_PED_ARMOUR, ped, 100);
+    }
+    else if (index == 8) {
         invoke<int>(SET_PED_PROP_INDEX, ped, 0, 0, 0, 1);
         invoke<int>(SET_PED_ARMOUR, ped, 100);
     }
-    else if (index == 7) { // CIVILIAN
+    else if (index == 9) {
         invoke<int>(SET_PED_ARMOUR, ped, 0);
     }
 
@@ -355,11 +357,26 @@ void ApplyRole(int index, bool withWeapons) {
     }
 }
 
+const std::vector<std::string>& GetCurrentMenuList() {
+    if (menuPage == 1) return policeRankItems;
+    if (menuPage == 2) return gangRankItems;
+    if (menuPage == 3) return armyRankItems;
+    return mainMenuItems;
+}
+
+const char* GetCurrentMenuTitle() {
+    if (menuPage == 1) return "POLICE - PLAKAN";
+    if (menuPage == 2) return "GANG - PLAKAN";
+    if (menuPage == 3) return "ARMY - PLAKAN";
+    return "HALBZHARDNI ROLE";
+}
+
 void DrawShadaxuCenterMenu() {
+    const std::vector<std::string>& items = GetCurrentMenuList();
     float cx = 0.50f;
     float cy = 0.50f;
     float cardW = 0.34f;
-    float cardH = 0.60f;
+    float cardH = 0.44f;
 
     DrawRect2D(cx, cy, cardW + 0.008f, cardH + 0.012f, 210, 15, 25, 240);
     DrawRect2D(cx, cy, cardW, cardH, 8, 8, 10, 245);
@@ -368,32 +385,36 @@ void DrawShadaxuCenterMenu() {
         pDrawTexture(bgTextureId, 0, 0, 100, cardW, cardH, 0.5f, 0.5f, cx, cy, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.88f);
         DrawRect2D(cx, cy, cardW, cardH, 0, 0, 0, 115);
     } else {
-        DrawRect2D(cx, cy - 0.21f, cardW, 0.16f, 35, 5, 10, 220);
-        DrawRect2D(cx, cy - 0.265f, 0.055f, 0.012f, 220, 15, 25, 255);
-        DrawRect2D(cx - 0.020f, cy - 0.275f, 0.010f, 0.015f, 220, 15, 25, 255);
-        DrawRect2D(cx, cy - 0.278f, 0.010f, 0.020f, 240, 25, 35, 255);
-        DrawRect2D(cx + 0.020f, cy - 0.275f, 0.010f, 0.015f, 220, 15, 25, 255);
-        DrawTextLabel("SHADAXU", cx, cy - 0.252f, 0.88f, 235, 25, 35, true);
-        DrawRect2D(cx, cy - 0.185f, cardW - 0.03f, 0.003f, 220, 20, 30, 255);
+        DrawRect2D(cx, cy - 0.145f, cardW, 0.13f, 35, 5, 10, 220);
+        DrawRect2D(cx, cy - 0.190f, 0.055f, 0.011f, 220, 15, 25, 255);
+        DrawRect2D(cx - 0.020f, cy - 0.199f, 0.010f, 0.014f, 220, 15, 25, 255);
+        DrawRect2D(cx, cy - 0.202f, 0.010f, 0.018f, 240, 25, 35, 255);
+        DrawRect2D(cx + 0.020f, cy - 0.199f, 0.010f, 0.014f, 220, 15, 25, 255);
+        DrawTextLabel("SHADAXU", cx, cy - 0.178f, 0.82f, 235, 25, 35, true);
+        DrawRect2D(cx, cy - 0.118f, cardW - 0.03f, 0.003f, 220, 20, 30, 255);
     }
 
-    float listStartY = cy - 0.115f;
-    DrawRect2D(cx, listStartY - 0.032f, cardW - 0.03f, 0.028f, 175, 12, 20, 230);
-    DrawTextLabel("HALBZHARDNI ROLE (YAK JAR)", cx, listStartY - 0.043f, 0.34f, 255, 255, 255, true);
+    float listStartY = cy - 0.045f;
+    DrawRect2D(cx, listStartY - 0.036f, cardW - 0.03f, 0.030f, 175, 12, 20, 230);
+    DrawTextLabel(GetCurrentMenuTitle(), cx, listStartY - 0.048f, 0.36f, 255, 255, 255, true);
 
-    for (int i = 0; i < (int)roles.size(); i++) {
-        float itemY = listStartY + (i * 0.043f);
+    for (int i = 0; i < (int)items.size(); i++) {
+        float itemY = listStartY + (i * 0.048f);
         if (i == selectedIndex) {
-            DrawRect2D(cx, itemY, cardW - 0.03f, 0.038f, 215, 18, 28, 240);
-            DrawTextLabel(roles[i].c_str(), cx, itemY - 0.014f, 0.44f, 255, 255, 255, true);
+            DrawRect2D(cx, itemY, cardW - 0.03f, 0.042f, 215, 18, 28, 240);
+            DrawTextLabel(items[i].c_str(), cx, itemY - 0.015f, 0.46f, 255, 255, 255, true);
         } else {
-            DrawRect2D(cx, itemY, cardW - 0.03f, 0.038f, 14, 14, 18, 200);
-            DrawTextLabel(roles[i].c_str(), cx, itemY - 0.014f, 0.40f, 215, 215, 215, true);
+            DrawRect2D(cx, itemY, cardW - 0.03f, 0.042f, 14, 14, 18, 200);
+            DrawTextLabel(items[i].c_str(), cx, itemY - 0.015f, 0.42f, 215, 215, 215, true);
         }
     }
 
-    float footY = listStartY + ((int)roles.size() * 0.043f) + 0.008f;
-    DrawTextLabel("[DOWN] XWARAWA  |  [A] HALBZHARDN  |  [X] GARANAWA", cx, footY, 0.30f, 255, 90, 90, true);
+    float footY = cy + 0.175f;
+    if (menuPage == 0) {
+        DrawTextLabel("[DOWN] XWARAWA  |  [A] KRDNAWA", cx, footY, 0.31f, 255, 90, 90, true);
+    } else {
+        DrawTextLabel("[DOWN] XWARAWA | [A] HALBZHARDN | [X] GARANAWA", cx, footY, 0.29f, 255, 90, 90, true);
+    }
 }
 
 bool IsUpPressed() {
@@ -429,6 +450,8 @@ void ScriptMain() {
     savedRole = LoadRoleFromFile();
     if (savedRole == -1) {
         menuOpen = true;
+        menuPage = 0;
+        selectedIndex = 0;
     } else {
         menuOpen = false;
         ApplyRole(savedRole, true);
@@ -439,7 +462,6 @@ void ScriptMain() {
         bool isDead = (invoke<int>(IS_ENTITY_DEAD, ped, 0) != 0);
         ULONGLONG now = GetTickCount64();
 
-        // Respawn OUTSIDE Hospital & Force Back into Chosen Role
         if (isDead) {
             wasDead = true;
         } else if (wasDead && !isDead) {
@@ -458,7 +480,6 @@ void ScriptMain() {
             invoke<int>(SET_ENTITY_HEALTH, ped, 200, 0);
         }
 
-        // Continuously lock player to their chosen role model (never revert to Michael)
         if (!isDead && !wasDead && savedRole != -1 && !menuOpen && (now - lastModelCheckTime > 500)) {
             lastModelCheckTime = now;
             Hash expectedModel = invoke<Hash>(GET_HASH_KEY, GetModelNameForRole(savedRole));
@@ -469,7 +490,6 @@ void ScriptMain() {
             }
         }
 
-        // Enforce Weapon Ban & Draw Red Timer on Right Side of Screen
         if (weaponBanEndTime > 0 && !isDead) {
             if (now < weaponBanEndTime) {
                 int remainingSec = static_cast<int>((weaponBanEndTime - now) / 1000ULL) + 1;
@@ -500,49 +520,72 @@ void ScriptMain() {
             }
         }
 
-        // Centered SHADAXU Role Menu (Opens ONCE)
         if (menuOpen && savedRole == -1) {
             invoke<int>(DISABLE_CONTROL_ACTION, 0, 21, 1);
             invoke<int>(DISABLE_CONTROL_ACTION, 0, 22, 1);
             invoke<int>(DISABLE_CONTROL_ACTION, 0, 172, 1);
             invoke<int>(DISABLE_CONTROL_ACTION, 0, 173, 1);
 
+            const std::vector<std::string>& items = GetCurrentMenuList();
             DrawShadaxuCenterMenu();
 
             if (now - lastNavTime > 140) {
                 if (IsUpPressed()) {
                     selectedIndex--;
-                    if (selectedIndex < 0) selectedIndex = (int)roles.size() - 1;
+                    if (selectedIndex < 0) selectedIndex = (int)items.size() - 1;
                     lastNavTime = now;
                 }
                 else if (IsDownPressed()) {
                     selectedIndex++;
-                    if (selectedIndex >= (int)roles.size()) selectedIndex = 0;
+                    if (selectedIndex >= (int)items.size()) selectedIndex = 0;
                     lastNavTime = now;
                 }
             }
 
             if (invoke<int>(IS_DISABLED_CONTROL_JUST_PRESSED, 0, 22)) {
-                selectedIndex = 0;
+                if (menuPage > 0) {
+                    menuPage = 0;
+                    selectedIndex = 0;
+                } else {
+                    selectedIndex = 0;
+                }
             }
 
             if (invoke<int>(IS_DISABLED_CONTROL_JUST_PRESSED, 0, 21)) {
-                savedRole = selectedIndex;
-                SaveRoleToFile(savedRole);
-                ApplyRole(savedRole, true);
-                menuOpen = false;
-            }
-        }
-
-        scriptWait(0);
-    }
+                if (menuPage == 0) {
+                    if (selectedIndex == 0) {
+                        menuPage = 1;
+                        selectedIndex = 0;
+                    } else if (selectedIndex == 1) {
+                        menuPage = 2;
+                        selectedIndex = 0;
+                    } else if (selectedIndex == 2) {
+menuPage = 3;
+selectedIndex = 0;
+} else if (selectedIndex == 3) {
+savedRole = 9;
+SaveRoleToFile(savedRole);
+ApplyRole(savedRole, true);
+menuOpen = false;
 }
-
+} else {
+if (menuPage == 1) savedRole = selectedIndex;
+else if (menuPage == 2) savedRole = 3 + selectedIndex;
+else if (menuPage == 3) savedRole = 6 + selectedIndex;
+SaveRoleToFile(savedRole);
+ApplyRole(savedRole, true);
+menuOpen = false;
+}
+}
+}
+scriptWait(0);
+}
+}
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID lpReserved) {
-    if (reason == DLL_PROCESS_ATTACH) {
-        scriptRegister(hModule, ScriptMain);
-    } else if (reason == DLL_PROCESS_DETACH) {
-        scriptUnregister(hModule);
-    }
-    return TRUE;
+if (reason == DLL_PROCESS_ATTACH) {
+scriptRegister(hModule, ScriptMain);
+} else if (reason == DLL_PROCESS_DETACH) {
+scriptUnregister(hModule);
+}
+return TRUE;
 }
