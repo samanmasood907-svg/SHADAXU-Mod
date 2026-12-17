@@ -223,16 +223,16 @@ void DrawTextLabel(const char* text, float x, float y, float scale, int r, int g
 }
 
 const char* GetModelNameForRole(int index) {
-    if (index == 0) return "s_m_m_ciasec_01";
-    if (index == 1) return "s_m_m_fibsec_01";
-    if (index == 2) return "s_m_y_cop_01";
-    if (index == 3) return "s_m_m_highsec_02";
-    if (index == 4) return "g_m_m_armboss_01";
-    if (index == 5) return "s_m_m_highsec_01";
-    if (index == 6) return "s_m_m_marine_01";
-    if (index == 7) return "s_m_y_blackops_01";
-    if (index == 8) return "s_m_y_marine_01";
-    return "a_m_y_hipster_01";
+    if (index == 0) return "s_m_m_ciasec_01";   // 0: POLICE - BAREWBAR (Formal Black Suit & Jacket)
+    if (index == 1) return "u_m_m_jewelsec_01"; // 1: POLICE - JEGRE BAREWBAR (Very Stylish Suit & Tie)
+    if (index == 2) return "s_m_y_cop_01";      // 2: POLICE - AFSAR (Official Officer Uniform)
+    if (index == 3) return "s_m_m_movprem_01";  // 3: GANG - SAROK GANG (Luxury Royal Mafia Suit)
+    if (index == 4) return "g_m_m_armboss_01";  // 4: GANG - JEGRE GANG (Stylish Leather Mafia Jacket)
+    if (index == 5) return "s_m_m_highsec_01";  // 5: GANG - GANG MEMBER (Bodyguard Suit, Tie & Earpiece)
+    if (index == 6) return "s_m_m_marine_01";   // 6: ARMY - GENERAL (Army General)
+    if (index == 7) return "s_m_y_blackops_01"; // 7: ARMY - COMMANDER (Special Forces Commando)
+    if (index == 8) return "s_m_y_marine_01";   // 8: ARMY - ARMY (Soldier)
+    return "a_m_y_hipster_01";                  // 9: CIVIL
 }
 
 void ForcePlayerRoleModel(int index) {
@@ -314,44 +314,46 @@ void ApplyRole(int index, bool withWeapons) {
     Ped ped = invoke<Ped>(PLAYER_PED_ID);
     invoke<int>(REMOVE_ALL_PED_WEAPONS, ped, 1);
 
-    if (index == 0) {
+    if (index == 0) { // POLICE - BAREWBAR
         invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 0, 0, 0, 2);
         invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 3, 0, 0, 2);
         invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 4, 0, 0, 2);
         invoke<int>(SET_PED_ARMOUR, ped, 100);
     }
-    else if (index == 1) {
-        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 3, 1, 0, 2);
-        invoke<int>(SET_PED_ARMOUR, ped, 100);
-    }
-    else if (index == 2) {
-        invoke<int>(SET_PED_ARMOUR, ped, 75);
-    }
-    else if (index == 3) {
+    else if (index == 1) { // POLICE - JEGRE BAREWBAR (Stylish Suit)
+        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 0, 0, 0, 2);
         invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 3, 0, 0, 2);
-        invoke<int>(SET_PED_PROP_INDEX, ped, 1, 0, 0, 1);
         invoke<int>(SET_PED_ARMOUR, ped, 100);
     }
-    else if (index == 4) {
+    else if (index == 2) { // POLICE - AFSAR
         invoke<int>(SET_PED_ARMOUR, ped, 75);
     }
-    else if (index == 5) {
+    else if (index == 3) { // GANG - SAROK GANG (Royal Mafia Boss)
+        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 0, 0, 0, 2);
+        invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 3, 0, 0, 2);
+        invoke<int>(SET_PED_PROP_INDEX, ped, 1, 0, 0, 1); // Luxury Mafia Shades
+        invoke<int>(SET_PED_ARMOUR, ped, 100);
+    }
+    else if (index == 4) { // GANG - JEGRE GANG
+        invoke<int>(SET_PED_ARMOUR, ped, 75);
+    }
+    else if (index == 5) { // GANG - GANG MEMBER (Bodyguard Suit & Tie)
         invoke<int>(SET_PED_COMPONENT_VARIATION, ped, 3, 0, 0, 2);
         invoke<int>(SET_PED_PROP_INDEX, ped, 1, 0, 0, 1);
         invoke<int>(SET_PED_ARMOUR, ped, 50);
     }
-    else if (index == 6) {
+    else if (index == 6) { // ARMY - GENERAL
         invoke<int>(SET_PED_PROP_INDEX, ped, 0, 1, 0, 1);
         invoke<int>(SET_PED_ARMOUR, ped, 100);
     }
-    else if (index == 7) {
+    else if (index == 7) { // ARMY - COMMANDER
         invoke<int>(SET_PED_ARMOUR, ped, 100);
     }
-    else if (index == 8) {
+    else if (index == 8) { // ARMY - ARMY
         invoke<int>(SET_PED_PROP_INDEX, ped, 0, 0, 0, 1);
         invoke<int>(SET_PED_ARMOUR, ped, 100);
     }
-    else if (index == 9) {
+    else if (index == 9) { // CIVIL
         invoke<int>(SET_PED_ARMOUR, ped, 0);
     }
 
@@ -547,7 +549,11 @@ void ScriptMain() {
             const std::vector<std::string>& items = GetCurrentMenuList();
             DrawShadaxuCenterMenu();
 
-            if (now - lastNavTime > 150) {
+            bool isADown = (invoke<int>(IS_DISABLED_CONTROL_PRESSED, 0, 21) != 0);
+            bool isXDown = (invoke<int>(IS_DISABLED_CONTROL_PRESSED, 0, 22) != 0);
+
+            // Only allow Down/Up navigation when A is NOT held down
+            if (!isADown && !wasAPressed && (now - lastNavTime > 160)) {
                 if (IsUpPressed()) {
                     selectedIndex--;
                     if (selectedIndex < 0) selectedIndex = (int)items.size() - 1;
@@ -560,9 +566,7 @@ void ScriptMain() {
                 }
             }
 
-            bool isADown = (invoke<int>(IS_DISABLED_CONTROL_PRESSED, 0, 21) != 0);
-            bool isXDown = (invoke<int>(IS_DISABLED_CONTROL_PRESSED, 0, 22) != 0);
-
+            // Back with X (Jump = 22)
             if (wasXPressed && !isXDown) {
                 if (menuPage > 0) {
                     menuPage = 0;
@@ -572,6 +576,7 @@ void ScriptMain() {
                 }
             }
 
+            // Select ONLY with A (Sprint = 21) without moving down
             if (wasAPressed && !isADown) {
                 if (menuPage == 0) {
                     if (selectedIndex == 0) {
@@ -598,6 +603,7 @@ void ScriptMain() {
                     ApplyRole(savedRole, true);
                     menuOpen = false;
                 }
+                lastNavTime = now + 200; // Block any ghost Down input right after pressing A
             }
 
             wasAPressed = isADown;
