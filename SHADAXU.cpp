@@ -129,6 +129,7 @@ bool wasDead = false;
 int bgTextureId = -1;
 ULONGLONG weaponBanEndTime = 0;
 ULONGLONG lastNavTime = 0;
+ULONGLONG lastActionTime = 0;
 ULONGLONG lastModelCheckTime = 0;
 
 const std::vector<std::string> mainMenuItems = { "POLICE", "GANG", "ARMY", "CIVIL" };
@@ -220,16 +221,16 @@ void DrawTextLabel(const char* text, float x, float y, float scale, int r, int g
 }
 
 const char* GetModelNameForRole(int index) {
-    if (index == 0) return "s_m_m_ciasec_01";
-    if (index == 1) return "s_m_m_fibsec_01";
-    if (index == 2) return "s_m_y_cop_01";
-    if (index == 3) return "s_m_m_highsec_02";
-    if (index == 4) return "g_m_m_armboss_01";
-    if (index == 5) return "s_m_m_highsec_01";
-    if (index == 6) return "s_m_m_marine_01";
-    if (index == 7) return "s_m_y_blackops_01";
-    if (index == 8) return "s_m_y_marine_01";
-    return "a_m_y_hipster_01";
+    if (index == 0) return "s_m_m_ciasec_01";   // 0: POLICE - BAREWBAR
+    if (index == 1) return "s_m_m_fibsec_01";   // 1: POLICE - JEGRE BAREWBAR
+    if (index == 2) return "s_m_y_cop_01";      // 2: POLICE - AFSAR
+    if (index == 3) return "s_m_m_highsec_02";  // 3: GANG - SAROK GANG
+    if (index == 4) return "g_m_m_armboss_01";  // 4: GANG - JEGRE GANG
+    if (index == 5) return "s_m_m_highsec_01";  // 5: GANG - GANG MEMBER
+    if (index == 6) return "s_m_m_marine_01";   // 6: ARMY - GENERAL
+    if (index == 7) return "s_m_y_blackops_01"; // 7: ARMY - COMMANDER
+    if (index == 8) return "s_m_y_marine_01";   // 8: ARMY - ARMY
+    return "a_m_y_hipster_01";                  // 9: CIVIL
 }
 
 void ForcePlayerRoleModel(int index) {
@@ -259,10 +260,10 @@ void ForcePlayerRoleModel(int index) {
 }
 
 int GetCooldownSecondsForRole(int index) {
-    if (index >= 0 && index <= 2) return 5 * 60;
-    if (index >= 3 && index <= 5) return 7 * 60;
-    if (index >= 6 && index <= 8) return 4 * 60;
-    return 10 * 60;
+    if (index >= 0 && index <= 2) return 5 * 60; // Police: 5 mins
+    if (index >= 3 && index <= 5) return 7 * 60; // Gang: 7 mins
+    if (index >= 6 && index <= 8) return 4 * 60; // Army: 4 mins
+    return 10 * 60;                              // Civil: 10 mins
 }
 
 void GiveRoleWeapons(int index) {
@@ -270,32 +271,32 @@ void GiveRoleWeapons(int index) {
     Ped ped = invoke<Ped>(PLAYER_PED_ID);
     invoke<int>(REMOVE_ALL_PED_WEAPONS, ped, 1);
 
-    if (index == 0 || index == 1) {
+    if (index == 0 || index == 1) { // POLICE - BAREWBAR & JEGRE (M4 + Pistol + Taser)
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x83BF0278, 500, 0, 1);
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x1B06D571, 250, 0, 0);
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x3656C8C1, 20, 0, 0);
     }
-    else if (index == 2) {
+    else if (index == 2) { // POLICE - AFSAR (SMG + Pistol + Taser)
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x2BE6766B, 400, 0, 1);
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x1B06D571, 250, 0, 0);
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x3656C8C1, 20, 0, 0);
     }
-    else if (index == 3) {
+    else if (index == 3) { // GANG - SAROK GANG (M4 + Rifle + Taser + Pistol)
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x83BF0278, 600, 0, 1);
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0xC0A3098D, 600, 0, 0);
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x1B06D571, 250, 0, 0);
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x3656C8C1, 20, 0, 0);
     }
-    else if (index == 4) {
+    else if (index == 4) { // GANG - JEGRE GANG (SMG + Tapr + Taser)
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x2BE6766B, 400, 0, 1);
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0xCD274149, 1, 0, 0);
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x3656C8C1, 20, 0, 0);
     }
-    else if (index == 5) {
+    else if (index == 5) { // GANG - GANG MEMBER (AK + Uzi)
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0xBFEFFF6D, 500, 0, 1);
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x13532244, 400, 0, 0);
     }
-    else if (index >= 6 && index <= 8) {
+    else if (index >= 6 && index <= 8) { // ARMY (Bikaise + M4 + C4 + RPG + Taser)
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x7FD62962, 999, 0, 1);
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x83BF0278, 800, 0, 0);
         invoke<int>(GIVE_WEAPON_TO_PED, ped, 0x2C3731D9, 15, 0, 0);
@@ -452,6 +453,7 @@ void ScriptMain() {
         menuOpen = true;
         menuPage = 0;
         selectedIndex = 0;
+        lastActionTime = GetTickCount64();
     } else {
         menuOpen = false;
         ApplyRole(savedRole, true);
@@ -529,7 +531,7 @@ void ScriptMain() {
             const std::vector<std::string>& items = GetCurrentMenuList();
             DrawShadaxuCenterMenu();
 
-            if (now - lastNavTime > 140) {
+            if (now - lastNavTime > 150) {
                 if (IsUpPressed()) {
                     selectedIndex--;
                     if (selectedIndex < 0) selectedIndex = (int)items.size() - 1;
@@ -542,50 +544,58 @@ void ScriptMain() {
                 }
             }
 
-            if (invoke<int>(IS_DISABLED_CONTROL_JUST_PRESSED, 0, 22)) {
-                if (menuPage > 0) {
-                    menuPage = 0;
-                    selectedIndex = 0;
-                } else {
-                    selectedIndex = 0;
+            if (now - lastActionTime > 350) {
+                // Back with X (Jump = 22)
+                if (invoke<int>(IS_DISABLED_CONTROL_JUST_PRESSED, 0, 22)) {
+                    lastActionTime = now;
+                    if (menuPage > 0) {
+                        menuPage = 0;
+                        selectedIndex = 0;
+                    } else {
+                        selectedIndex = 0;
+                    }
+                }
+                // Confirm with A (Sprint = 21)
+                else if (invoke<int>(IS_DISABLED_CONTROL_JUST_PRESSED, 0, 21)) {
+                    lastActionTime = now;
+                    if (menuPage == 0) {
+                        if (selectedIndex == 0) {
+                            menuPage = 1;
+                            selectedIndex = 0;
+                        } else if (selectedIndex == 1) {
+                            menuPage = 2;
+                            selectedIndex = 0;
+                        } else if (selectedIndex == 2) {
+                            menuPage = 3;
+                            selectedIndex = 0;
+                        } else if (selectedIndex == 3) {
+                            savedRole = 9;
+                            SaveRoleToFile(savedRole);
+                            ApplyRole(savedRole, true);
+                            menuOpen = false;
+                        }
+                    } else {
+                        if (menuPage == 1) savedRole = selectedIndex;
+                        else if (menuPage == 2) savedRole = 3 + selectedIndex;
+                        else if (menuPage == 3) savedRole = 6 + selectedIndex;
+
+                        SaveRoleToFile(savedRole);
+                        ApplyRole(savedRole, true);
+                        menuOpen = false;
+                    }
                 }
             }
+        }
 
-            if (invoke<int>(IS_DISABLED_CONTROL_JUST_PRESSED, 0, 21)) {
-                if (menuPage == 0) {
-                    if (selectedIndex == 0) {
-                        menuPage = 1;
-                        selectedIndex = 0;
-                    } else if (selectedIndex == 1) {
-                        menuPage = 2;
-                        selectedIndex = 0;
-                    } else if (selectedIndex == 2) {
-menuPage = 3;
-selectedIndex = 0;
-} else if (selectedIndex == 3) {
-savedRole = 9;
-SaveRoleToFile(savedRole);
-ApplyRole(savedRole, true);
-menuOpen = false;
+        scriptWait(0);
+    }
 }
-} else {
-if (menuPage == 1) savedRole = selectedIndex;
-else if (menuPage == 2) savedRole = 3 + selectedIndex;
-else if (menuPage == 3) savedRole = 6 + selectedIndex;
-SaveRoleToFile(savedRole);
-ApplyRole(savedRole, true);
-menuOpen = false;
-}
-}
-}
-scriptWait(0);
-}
-}
+
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID lpReserved) {
-if (reason == DLL_PROCESS_ATTACH) {
-scriptRegister(hModule, ScriptMain);
-} else if (reason == DLL_PROCESS_DETACH) {
-scriptUnregister(hModule);
-}
-return TRUE;
+    if (reason == DLL_PROCESS_ATTACH) {
+        scriptRegister(hModule, ScriptMain);
+    } else if (reason == DLL_PROCESS_DETACH) {
+        scriptUnregister(hModule);
+    }
+    return TRUE;
 }
