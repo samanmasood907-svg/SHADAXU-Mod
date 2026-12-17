@@ -444,7 +444,7 @@ bool IsDownPressed() {
 }
 
 bool IsPKeyPressed() {
-    return ((GetAsyncKeyState(0x74) & 1);
+    return (GetAsyncKeyState(0x74) & 1);
 }
 
 void ScriptMain() {
