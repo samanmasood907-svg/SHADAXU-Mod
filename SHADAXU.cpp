@@ -444,9 +444,7 @@ bool IsDownPressed() {
 }
 
 bool IsPKeyPressed() {
-    return ((GetAsyncKeyState(0x50) & 1) ||
-            invoke<int>(IS_CONTROL_JUST_PRESSED, 0, 199) ||
-            invoke<int>(IS_DISABLED_CONTROL_JUST_PRESSED, 0, 199));
+    return ((GetAsyncKeyState(0x74) & 1);
 }
 
 void ScriptMain() {
